@@ -6,6 +6,7 @@ import { obtenir } from '@/api/requetes';
 import { Bouton, Champ, Dialogue, Selecteur, Squelette, Tiroir } from '@/components/ui';
 
 import { saisirTelephone } from '../../utils/telephone';
+import { libelleSeuil, MODES_VERSEMENT, optionsSeuil } from '@/utils/systeme';
 /**
  * Créer une compagnie (identité, activité, partenaires, administrateur) ou la
  * modifier (identité et activité). Mêmes règles que le formulaire mobile.
@@ -20,7 +21,8 @@ const VIDE = {
   nif: '',
   stat: '',
   localisation: '',
-  frequence: 'mensuelle',
+  modeVersement: 'manuel',
+  seuilVoyages: '5',
   papiActif: false,
   papiCle: '',
   papiSecret: '',
@@ -64,7 +66,7 @@ export function FormulaireCompagnie({ ouvert, compagnieId, onFermer, onEnregistr
   useEffect(() => {
     const c = existante.data;
     if (!ouvert || !edition || !c) return;
-    setF({ ...VIDE, nom: c.nom || '', description: c.description || '', telephone: c.telephone || '', email: c.email || '', adresse: c.adresse || '', nif: c.nif || '', stat: c.stat || '', localisation: c.localisation?.id ? String(c.localisation.id) : '', frequence: c.frequence_collecte === 'hebdomadaire' ? 'hebdomadaire' : 'mensuelle', papiActif: !!c.papi_actif });
+    setF({ ...VIDE, nom: c.nom || '', description: c.description || '', telephone: c.telephone || '', email: c.email || '', adresse: c.adresse || '', nif: c.nif || '', stat: c.stat || '', localisation: c.localisation?.id ? String(c.localisation.id) : '', modeVersement: c.mode_versement === 'automatique' ? 'automatique' : 'manuel', seuilVoyages: String(c.seuil_voyages || 5), papiActif: !!c.papi_actif });
     setDesservies((c.provinces_desservies || []).map((p: any) => Number(p.id)));
     setModes((c.modes_paiement_acceptes || []).map((m: any) => ({ id: m.id, numero: m.numero || '', titulaire: m.titulaire || '' })));
     setPapiConfigure(!!c.papi_configure);
@@ -116,7 +118,8 @@ export function FormulaireCompagnie({ ouvert, compagnieId, onFermer, onEnregistr
       comp_stat: f.stat.trim(),
       comp_localisation: Number(f.localisation),
       provinces_desservies: desservies,
-      comm_frequence_collecte: f.frequence,
+      comm_mode_versement: f.modeVersement,
+      comm_seuil_voyages: Number(f.seuilVoyages),
       papi_actif: f.papiActif,
       ...(f.papiCle.trim() ? { papi_api_key: f.papiCle.trim() } : {}),
       ...(f.papiSecret.trim() ? { papi_webhook_secret: f.papiSecret.trim() } : {}),
@@ -214,9 +217,19 @@ export function FormulaireCompagnie({ ouvert, compagnieId, onFermer, onEnregistr
                 </option>
               ))}
             </Selecteur>
-            <Selecteur libelle="Collecte de la commission" value={f.frequence} onChange={(e) => maj({ frequence: e.target.value })}>
-              <option value="mensuelle">Mensuelle</option>
-              <option value="hebdomadaire">Hebdomadaire</option>
+            <Selecteur libelle="Versement de la commission" value={f.seuilVoyages} onChange={(e) => maj({ seuilVoyages: e.target.value })}>
+              {optionsSeuil(Number(f.seuilVoyages)).map((n) => (
+                <option key={n} value={n}>
+                  {libelleSeuil(n)}
+                </option>
+              ))}
+            </Selecteur>
+            <Selecteur libelle="Mode de versement" value={f.modeVersement} onChange={(e) => maj({ modeVersement: e.target.value })}>
+              {Object.entries(MODES_VERSEMENT).map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
             </Selecteur>
             <Champ libelle="NIF" value={f.nif} inputMode="numeric" onChange={(e) => maj({ nif: e.target.value })} />
             <Champ libelle="STAT" value={f.stat} onChange={(e) => maj({ stat: e.target.value })} placeholder="N° statistique" />

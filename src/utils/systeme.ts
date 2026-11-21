@@ -1,14 +1,30 @@
 import type { Tonalite } from '@/components/ui';
 
-/** Collecte de commission : 2 = payée ; en attente, ou en retard si l'échéance (JJ/MM/AAAA) est passée. */
+/**
+ * Tranche de commission (état calculé par l'API) :
+ * versée, à verser, averti (7 jours sans versement), suspendu (plus de 14 jours).
+ */
 export function etatCollecte(c: any): { cle: 'payee' | 'attente' | 'retard'; libelle: string; tonalite: Tonalite } {
-  if (Number(c?.statut) === 2) return { cle: 'payee', libelle: 'Payée', tonalite: 'succes' };
-  const [j, m, a] = String(c?.date_prevue || '').split('/').map(Number);
-  const echeance = a ? new Date(a, m - 1, j) : null;
-  const auj = new Date();
-  auj.setHours(0, 0, 0, 0);
-  return echeance && echeance < auj ? { cle: 'retard', libelle: 'En retard', tonalite: 'danger' } : { cle: 'attente', libelle: 'À encaisser', tonalite: 'alerte' };
+  if (Number(c?.statut) === 2 || c?.etat === 'verse') return { cle: 'payee', libelle: 'Versée', tonalite: 'succes' };
+  if (c?.etat === 'suspendu') return { cle: 'retard', libelle: 'Non versée · suspension', tonalite: 'danger' };
+  if (c?.etat === 'averti') return { cle: 'retard', libelle: 'Non versée · averti', tonalite: 'danger' };
+  return { cle: 'attente', libelle: 'À verser', tonalite: 'alerte' };
 }
+
+/** « depuis 3 jours » pour une tranche non versée. */
+export const depuisJours = (c: any): string => {
+  const j = Number(c?.jours_ecoules) || 0;
+  return j <= 0 ? 'depuis aujourd’hui' : `depuis ${j} jour${j > 1 ? 's' : ''}`;
+};
+
+export const MODES_VERSEMENT: Record<string, string> = {
+  manuel: 'Manuel : la compagnie clique « Verser »',
+  automatique: 'Automatique : lien de paiement envoyé',
+};
+
+/** Choix proposés pour le nombre de voyages par versement (la valeur actuelle est toujours incluse). */
+export const optionsSeuil = (actuel?: number): number[] => Array.from(new Set([1, 3, 5, 10, 15, 20, 30, ...(actuel ? [actuel] : [])])).sort((a, b) => a - b);
+export const libelleSeuil = (n: number): string => (n === 1 ? 'Après chaque voyage' : `Tous les ${n} voyages`);
 
 /** Compagnie : 1 active, 2 inactive, 3 supprimée ; suspendue = commission impayée. */
 export function etatCompagnie(statut: any, suspendu?: boolean): { libelle: string; tonalite: Tonalite } {

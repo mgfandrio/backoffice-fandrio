@@ -10,8 +10,9 @@ import { FormulaireCompagnie } from '@/components/systeme/FormulaireCompagnie';
 import { MotDePasseProvisoire } from '@/components/systeme/MotDePasseProvisoire';
 import { DetailCollecte } from './Collectes';
 import { ariary, initiales, nombre, pluriel } from '@/utils/format';
-import { etatCollecte, etatCompagnie } from '@/utils/systeme';
+import { etatCollecte, etatCompagnie, libelleSeuil, optionsSeuil } from '@/utils/systeme';
 
+import { JournalCommission, ProgressionTranche } from '@/components/commission/Commission';
 /** Compagnies : liste, création (avec partenaires), fiche, options, activation. */
 export default function Compagnies() {
   const [params] = useSearchParams();
@@ -145,7 +146,7 @@ function FicheCompagnie({ compagnieId, suspendu, onFermer, onModifier }: { compa
 
   const detail = useQuery({ queryKey: ['systeme', 'compagnie', compagnieId], queryFn: async () => (await obtenir(`/api/admin/compagnies/detailCompagnie/${compagnieId}`)).data, enabled: !!compagnieId });
   const chiffres = useQuery({ queryKey: ['systeme', 'commission', compagnieId], queryFn: async () => (await obtenir(`/api/admin/commissions/compagnies/${compagnieId}`)).data, enabled: !!compagnieId });
-  const collectes = useQuery({ queryKey: ['systeme', 'collectes', 'compagnie', compagnieId], queryFn: async () => ((await obtenir('/api/admin/commissions/collectes', { comp_id: compagnieId, per_page: 5 })).data?.collectes || []) as any[], enabled: !!compagnieId });
+  const commission = useQuery({ queryKey: ['systeme', 'collectes', 'compagnie', compagnieId], queryFn: async () => (await obtenir(`/api/admin/commissions/collectes/compagnie/${compagnieId}`)).data, enabled: !!compagnieId });
   const c = detail.data;
 
   const agir = async (appel: () => Promise<any>, succes?: string) => {
@@ -271,14 +272,27 @@ function FicheCompagnie({ compagnieId, suspendu, onFermer, onModifier }: { compa
             <Option titre="Offres VIP" detail="Véhicules et trajets VIP" actif={!!c.mode_vip} onChange={(v) => agir(() => api.patch(`/api/admin/compagnies/${c.id}/modes`, { mode_vip: v }))} desactive={occupe} />
             <Option titre="Offres Premium" detail="Véhicules et trajets Premium" actif={!!c.mode_premium} onChange={(v) => agir(() => api.patch(`/api/admin/compagnies/${c.id}/modes`, { mode_premium: v }))} desactive={occupe} />
             <Option titre="Commission active" detail="Prélever la commission FANDRIO sur les ventes en ligne" actif={c.commission_active !== false} onChange={(v) => agir(() => api.patch(`/api/admin/commissions/compagnies/${c.id}/toggle`, { actif: v }))} desactive={occupe} />
-            <div className="flex flex-wrap items-center gap-3 px-4 py-3">
-              <span className="flex-1">
-                <b className="block text-[14px]">Collecte de la commission</b>
-                <span className="text-[12.5px] font-semibold text-encre-douce">Fréquence à laquelle la commission est demandée</span>
+            <div className="flex flex-wrap items-center gap-3 border-b border-separateur px-4 py-3">
+              <span className="min-w-[200px] flex-1">
+                <b className="block text-[14px]">Versement de la commission</b>
+                <span className="text-[12.5px] font-semibold text-encre-douce">Nombre de voyages terminés avant de verser (au plus tard 30 jours)</span>
               </span>
-              <Selecteur libelle="Fréquence de collecte" libelleCache value={c.frequence_collecte === 'hebdomadaire' ? 'hebdomadaire' : 'mensuelle'} disabled={occupe} onChange={(ev) => agir(() => api.patch(`/api/admin/commissions/compagnies/${c.id}/frequence`, { frequence: ev.target.value }), 'La fréquence de collecte est modifiée.')} className="w-[180px]">
-                <option value="mensuelle">Mensuelle</option>
-                <option value="hebdomadaire">Hebdomadaire</option>
+              <Selecteur libelle="Versement de la commission" libelleCache value={String(c.seuil_voyages || 5)} disabled={occupe} onChange={(ev) => agir(() => api.patch(`/api/admin/commissions/compagnies/${c.id}/versement`, { seuil: Number(ev.target.value) }), `La compagnie versera désormais la commission ${libelleSeuil(Number(ev.target.value)).toLowerCase()}.`)} className="w-[220px]">
+                {optionsSeuil(Number(c.seuil_voyages || 5)).map((n) => (
+                  <option key={n} value={n}>
+                    {libelleSeuil(n)}
+                  </option>
+                ))}
+              </Selecteur>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+              <span className="min-w-[200px] flex-1">
+                <b className="block text-[14px]">Mode de versement</b>
+                <span className="text-[12.5px] font-semibold text-encre-douce">Automatique : le lien de paiement est envoyé dès que la tranche est atteinte</span>
+              </span>
+              <Selecteur libelle="Mode de versement" libelleCache value={c.mode_versement === 'automatique' ? 'automatique' : 'manuel'} disabled={occupe} onChange={(ev) => agir(() => api.patch(`/api/admin/commissions/compagnies/${c.id}/versement`, { mode: ev.target.value }), ev.target.value === 'automatique' ? 'Mode automatique : le lien de paiement sera envoyé à chaque tranche.' : 'Mode manuel : la compagnie cliquera « Verser la commission ».')} className="w-[220px]">
+                <option value="manuel">Manuel</option>
+                <option value="automatique">Automatique</option>
               </Selecteur>
             </div>
           </Carte>
@@ -298,25 +312,28 @@ function FicheCompagnie({ compagnieId, suspendu, onFermer, onModifier }: { compa
             )}
           </Carte>
 
-          <h3 className="m-0 text-[15px] font-extrabold">Dernières collectes</h3>
+          <h3 className="m-0 text-[15px] font-extrabold">Commission FANDRIO</h3>
+          {commission.isLoading ? <Squelette className="h-28" /> : <ProgressionTranche tranche={commission.data?.tranche_en_cours} />}
           <Carte className="overflow-hidden">
-            {collectes.isLoading ? (
+            {commission.isLoading ? (
               <div className="p-4">
                 <Squelette className="h-16" />
               </div>
-            ) : (collectes.data || []).length === 0 ? (
-              <p className="m-0 p-4 text-[14px] font-semibold text-encre-douce">Aucune collecte pour le moment.</p>
+            ) : (commission.data?.collectes || []).length === 0 ? (
+              <p className="m-0 p-4 text-[14px] font-semibold text-encre-douce">Aucune tranche versée ou à verser pour le moment.</p>
             ) : (
-              <Tableau colonnes={[{ titre: 'Période' }, { titre: 'Commission', droite: true }, { titre: 'Échéance' }, { titre: 'État' }, { titre: 'Action', cache: true }]}>
-                {(collectes.data || []).map((x) => {
+              <Tableau colonnes={[{ titre: 'Voyages' }, { titre: 'Commission', droite: true }, { titre: 'État' }, { titre: 'Action', cache: true }]}>
+                {(commission.data.collectes as any[]).slice(0, 8).map((x) => {
                   const ec = etatCollecte(x);
                   return (
                     <tr key={x.coll_id}>
-                      <td className="whitespace-nowrap font-semibold tabular-nums">
-                        {x.periode_debut} – {x.periode_fin}
+                      <td className="font-semibold tabular-nums">
+                        <b className="block">{pluriel(Number(x.nb_voyages) || 0, 'voyage')}</b>
+                        <span className="text-[12.5px] text-encre-douce">
+                          du {x.periode_debut} au {x.periode_fin}
+                        </span>
                       </td>
                       <td className="whitespace-nowrap text-right font-extrabold tabular-nums">{ariary(x.montant_commission)}</td>
-                      <td className="whitespace-nowrap font-semibold tabular-nums">{x.date_prevue}</td>
                       <td>
                         <Pastille libelle={ec.libelle} tonalite={ec.tonalite} />
                       </td>
@@ -331,6 +348,8 @@ function FicheCompagnie({ compagnieId, suspendu, onFermer, onModifier }: { compa
               </Tableau>
             )}
           </Carte>
+          <h3 className="m-0 text-[15px] font-extrabold">Historique des actions</h3>
+          <Carte className="overflow-hidden">{commission.isLoading ? <Squelette className="m-4 h-16" /> : <JournalCommission journal={commission.data?.journal} limite={15} />}</Carte>
           <p className="m-0 text-[13px] font-semibold text-encre-douce">{pluriel((chiffres.data?.evolution_mensuelle || []).length, 'mois')} d’activité enregistrés.</p>
         </div>
       )}
