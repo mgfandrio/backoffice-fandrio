@@ -10,6 +10,7 @@ import { Panneau, Tableau } from '@/components/tableau';
 import { initiales, pluriel } from '@/utils/format';
 import { dateFr } from '@/utils/periodes';
 
+import { MESSAGE_TELEPHONE, saisirTelephone, telephoneValide } from '../../utils/telephone';
 /**
  * Équipe de la compagnie : les personnes qui ont accès au back-office.
  * Tout le monde voit la liste ; seul l'admin principal ajoute, désactive,
@@ -209,7 +210,7 @@ function PanneauAjout({ ouvert, onFermer, onAjoute }: { ouvert: boolean; onFerme
     const err: Record<string, string> = {};
     if (!f.prenom.trim()) err.prenom = 'Indiquez le prénom.';
     if (!f.nom.trim()) err.nom = 'Indiquez le nom.';
-    if (f.telephone.replace(/\D/g, '').length < 9) err.telephone = 'Numéro de téléphone incomplet.';
+    if (!telephoneValide(f.telephone)) err.telephone = MESSAGE_TELEPHONE;
     if (!/^\S+@\S+\.\S+$/.test(f.email.trim())) err.email = 'Adresse e-mail invalide.';
     setErreurs(err);
     if (Object.keys(err).length) return;
@@ -246,7 +247,7 @@ function PanneauAjout({ ouvert, onFermer, onAjoute }: { ouvert: boolean; onFerme
           <Champ libelle="Prénom" value={f.prenom} onChange={(e) => setF({ ...f, prenom: e.target.value })} erreur={erreurs.prenom} autoFocus />
           <Champ libelle="Nom" value={f.nom} onChange={(e) => setF({ ...f, nom: e.target.value })} erreur={erreurs.nom} />
         </div>
-        <Champ libelle="Téléphone" inputMode="tel" value={f.telephone} onChange={(e) => setF({ ...f, telephone: e.target.value })} erreur={erreurs.telephone} placeholder="Ex. : 034 12 345 67" />
+        <Champ libelle="Téléphone" inputMode="numeric" maxLength={10} value={f.telephone} onChange={(e) => setF({ ...f, telephone: saisirTelephone(e.target.value) })} erreur={erreurs.telephone} placeholder="Ex. : 034 12 345 67" />
         <Champ libelle="E-mail" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} erreur={erreurs.email} placeholder="Ex. : nom@gmail.com" />
         <Carte className="flex items-start gap-2.5 p-3.5 text-[13px] font-semibold text-encre-douce">
           <KeyRound className="mt-0.5 h-4 w-4 flex-none text-ocean-800" aria-hidden />

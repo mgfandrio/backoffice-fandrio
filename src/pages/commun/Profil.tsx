@@ -6,6 +6,7 @@ import { session } from '@/auth/session';
 import { Bouton, Carte, Champ, Dialogue } from '@/components/ui';
 import { initiales } from '@/utils/format';
 
+import { saisirTelephone } from '../../utils/telephone';
 /** Mon profil : identité, photo, mot de passe (mêmes routes que l'app mobile). */
 export default function Profil() {
   const { utilisateur } = useAuth();
@@ -151,7 +152,7 @@ export default function Profil() {
             <Champ libelle="Prénom" value={form.prenom} erreur={erreursInfos.prenom} onChange={(e) => setForm({ ...form, prenom: e.target.value })} autoComplete="given-name" />
             <Champ libelle="Nom" value={form.nom} erreur={erreursInfos.nom} onChange={(e) => setForm({ ...form, nom: e.target.value })} autoComplete="family-name" />
             <Champ libelle="E-mail de connexion" type="email" value={form.email} erreur={erreursInfos.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="email" />
-            <Champ libelle="Téléphone" type="tel" value={form.telephone} erreur={erreursInfos.telephone} onChange={(e) => setForm({ ...form, telephone: e.target.value })} autoComplete="tel" />
+            <Champ libelle="Téléphone" type="tel" value={form.telephone} erreur={erreursInfos.telephone} inputMode="numeric" maxLength={10} onChange={(e) => setForm({ ...form, telephone: saisirTelephone(e.target.value) })} autoComplete="tel" />
           </div>
           <div>
             <Bouton type="submit" icone={Check} chargement={envoiInfos}>

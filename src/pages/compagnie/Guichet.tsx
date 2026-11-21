@@ -10,6 +10,7 @@ import { GrillePlan, LegendePlan, PlanSieges, SiegePlan } from '@/components/sie
 import { DonneesTicket, ImpressionTicket } from '@/components/ticket/Ticket';
 import { ariary, dateISO, heure, jourRelatif, lireDate, pluriel } from '@/utils/format';
 
+import { saisirTelephone } from '../../utils/telephone';
 /**
  * Vente au guichet (maquette « Web · Compagnie · Vente au guichet ») :
  * 1. le départ, 2. les sièges, 3. les voyageurs et l'encaissement en espèces.
@@ -506,7 +507,7 @@ export default function Guichet() {
                             />
                             <Champ libelle="Prénom" value={f.prenom} onChange={(e) => majFiche(code, 'prenom', e.target.value)} placeholder="Jean" autoComplete="off" />
                           </div>
-                          <Champ libelle="Téléphone (facultatif)" type="tel" value={f.telephone} onChange={(e) => majFiche(code, 'telephone', e.target.value)} placeholder="034 00 000 00" autoComplete="off" />
+                          <Champ libelle="Téléphone (facultatif)" type="tel" value={f.telephone} inputMode="numeric" maxLength={10} onChange={(e) => majFiche(code, 'telephone', saisirTelephone(e.target.value))} placeholder="034 00 000 00" autoComplete="off" />
                         </fieldset>
                       );
                     })}

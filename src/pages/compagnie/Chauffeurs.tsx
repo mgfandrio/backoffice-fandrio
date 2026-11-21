@@ -7,6 +7,7 @@ import { Bouton, Carte, Champ, Dialogue, Erreur, Pastille, Selecteur, Squelette,
 import { Tableau } from '@/components/tableau';
 import { initiales, pluriel } from '@/utils/format';
 
+import { saisirTelephone } from '../../utils/telephone';
 /** Chauffeurs de la compagnie : ajouter, modifier, activer ou désactiver, supprimer. */
 
 const nomDe = (c: any) => `${c.chauff_prenom || ''} ${c.chauff_nom || ''}`.trim();
@@ -233,7 +234,7 @@ function FormulaireChauffeur({ ouvert, chauffeur, onFermer }: { ouvert: boolean;
           <Champ libelle="Nom" value={f.nom} erreur={erreurs.nom} onChange={(e) => setF({ ...f, nom: e.target.value })} />
           <Champ libelle="N° CIN" value={f.cin} erreur={erreurs.cin} inputMode="numeric" placeholder="101 211 345 678" onChange={(e) => setF({ ...f, cin: e.target.value })} />
           <Champ libelle="Âge" value={f.age} erreur={erreurs.age} inputMode="numeric" onChange={(e) => setF({ ...f, age: e.target.value.replace(/\D/g, '').slice(0, 2) })} />
-          <Champ libelle="Téléphone" type="tel" value={f.telephone} erreur={erreurs.telephone} placeholder="034 12 345 67" onChange={(e) => setF({ ...f, telephone: e.target.value })} />
+          <Champ libelle="Téléphone" type="tel" value={f.telephone} erreur={erreurs.telephone} placeholder="034 12 345 67" inputMode="numeric" maxLength={10} onChange={(e) => setF({ ...f, telephone: saisirTelephone(e.target.value) })} />
           <Selecteur libelle="Catégorie de permis" value={f.permis} onChange={(e) => setF({ ...f, permis: e.target.value })}>
             {['A', 'B', 'C', 'D'].map((p) => (
               <option key={p} value={p}>

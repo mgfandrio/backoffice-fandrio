@@ -5,6 +5,7 @@ import { api, messageErreur } from '@/api/client';
 import { obtenir } from '@/api/requetes';
 import { Bouton, Champ, Dialogue, Selecteur, Squelette, Tiroir } from '@/components/ui';
 
+import { saisirTelephone } from '../../utils/telephone';
 /**
  * Créer une compagnie (identité, activité, partenaires, administrateur) ou la
  * modifier (identité et activité). Mêmes règles que le formulaire mobile.
@@ -189,7 +190,7 @@ export function FormulaireCompagnie({ ouvert, compagnieId, onFermer, onEnregistr
             <textarea value={f.description} onChange={(e) => maj({ description: e.target.value })} rows={3} placeholder="Ce que les voyageurs doivent savoir" className="rounded-champ border-[1.5px] border-champ px-3 py-2.5 text-sm font-semibold outline-none focus:border-ocean-800 focus:ring-4 focus:ring-ocean-50" />
           </label>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Champ libelle="Téléphone" type="tel" value={f.telephone} onChange={(e) => maj({ telephone: e.target.value })} placeholder="034 00 000 00" />
+            <Champ libelle="Téléphone" type="tel" value={f.telephone} inputMode="numeric" maxLength={10} onChange={(e) => maj({ telephone: saisirTelephone(e.target.value) })} placeholder="034 00 000 00" />
             <Champ libelle="E-mail" type="email" value={f.email} onChange={(e) => maj({ email: e.target.value })} placeholder="contact@…" />
           </div>
           <Champ libelle="Adresse du siège" value={f.adresse} onChange={(e) => maj({ adresse: e.target.value })} placeholder="Lot, quartier, ville" />
@@ -289,7 +290,7 @@ export function FormulaireCompagnie({ ouvert, compagnieId, onFermer, onEnregistr
             <Champ libelle="Prénom" value={f.adminPrenom} onChange={(e) => maj({ adminPrenom: e.target.value })} />
             <Champ libelle="Nom" value={f.adminNom} onChange={(e) => maj({ adminNom: e.target.value })} />
             <Champ libelle="E-mail de connexion" type="email" autoComplete="off" value={f.adminEmail} onChange={(e) => maj({ adminEmail: e.target.value })} />
-            <Champ libelle="Téléphone" type="tel" value={f.adminTelephone} onChange={(e) => maj({ adminTelephone: e.target.value })} />
+            <Champ libelle="Téléphone" type="tel" value={f.adminTelephone} inputMode="numeric" maxLength={10} onChange={(e) => maj({ adminTelephone: saisirTelephone(e.target.value) })} />
           </div>
           <Champ libelle="Mot de passe provisoire" type="password" autoComplete="new-password" value={f.adminMdp} onChange={(e) => maj({ adminMdp: e.target.value })} aide="Au moins 6 caractères. À transmettre à l’administrateur, qui pourra le changer." />
         </div>

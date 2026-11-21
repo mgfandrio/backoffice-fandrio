@@ -7,6 +7,7 @@ import { session } from '@/auth/session';
 import { Bouton, Carte, Champ, Dialogue, Selecteur, Squelette } from '@/components/ui';
 import { initiales } from '@/utils/format';
 
+import { saisirTelephone } from '../../utils/telephone';
 /** Informations publiques de la compagnie (vues par les clients), provinces desservies et logo. */
 export default function Parametres() {
   const queryClient = useQueryClient();
@@ -139,7 +140,7 @@ export default function Parametres() {
           />
         </label>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Champ libelle="Téléphone" type="tel" value={f.telephone} onChange={(e) => setF({ ...f, telephone: e.target.value })} />
+          <Champ libelle="Téléphone" type="tel" value={f.telephone} inputMode="numeric" maxLength={10} onChange={(e) => setF({ ...f, telephone: saisirTelephone(e.target.value) })} />
           <Champ libelle="E-mail" type="email" value={f.email} erreur={erreurs.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
           <Champ libelle="Adresse" value={f.adresse} onChange={(e) => setF({ ...f, adresse: e.target.value })} />
           <Selecteur libelle="Ville du siège" value={f.localisation} onChange={(e) => setF({ ...f, localisation: e.target.value })} aide="C’est la ville de départ de vos trajets.">
