@@ -23,7 +23,9 @@ export class ErreurApi extends Error {
   constructor(
     message: string,
     public status?: number,
-    public erreurs?: Record<string, string[]>
+    public erreurs?: Record<string, string[]>,
+    /** Corps complet de la réponse (ex. `validation`, `code`, `data` d'un refus 409). */
+    public corps?: any
   ) {
     super(message);
   }
@@ -44,7 +46,7 @@ function normaliser(error: AxiosError<any>): ErreurApi {
       : status === 429
         ? 'Trop de requêtes. Patientez un instant puis réessayez.'
         : (status === 422 && premiere) || data?.message || 'Une erreur est survenue.';
-  return new ErreurApi(message, status, erreurs);
+  return new ErreurApi(message, status, erreurs, data);
 }
 
 // Renouvellement du jeton : une seule demande à la fois, partagée par les requêtes en échec

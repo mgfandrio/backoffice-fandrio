@@ -6,7 +6,7 @@ import { obtenir } from '@/api/requetes';
 import { Bouton, Champ, Dialogue, Selecteur, Squelette, Tiroir } from '@/components/ui';
 
 import { saisirTelephone } from '../../utils/telephone';
-import { libelleSeuil, MODES_VERSEMENT, optionsSeuil } from '@/utils/systeme';
+import { libelleSeuil, optionsSeuil } from '@/utils/systeme';
 /**
  * Créer une compagnie (identité, activité, partenaires, administrateur) ou la
  * modifier (identité et activité). Mêmes règles que le formulaire mobile.
@@ -21,11 +21,7 @@ const VIDE = {
   nif: '',
   stat: '',
   localisation: '',
-  modeVersement: 'manuel',
   seuilVoyages: '5',
-  papiActif: false,
-  papiCle: '',
-  papiSecret: '',
   adminPrenom: '',
   adminNom: '',
   adminEmail: '',
@@ -36,14 +32,13 @@ const VIDE = {
 export function FormulaireCompagnie({ ouvert, compagnieId, onFermer, onEnregistre }: { ouvert: boolean; compagnieId?: number | null; onFermer: () => void; onEnregistre?: (id?: number) => void }) {
   const queryClient = useQueryClient();
   const edition = !!compagnieId;
-  const etapes = edition ? ['Identité', 'Activité'] : ['Identité', 'Activité', 'Partenaires', 'Administrateur'];
+  const etapes = edition ? ['Identité', 'Activité'] : ['Identité', 'Activité', 'Partenaires (recommandé)', 'Administrateur'];
   const [etape, setEtape] = useState(0);
   const [f, setF] = useState({ ...VIDE });
   const [desservies, setDesservies] = useState<number[]>([]);
   const [partenaires, setPartenaires] = useState<number[]>([]);
   const [rechercheP, setRechercheP] = useState('');
   const [modes, setModes] = useState<any[]>([]);
-  const [papiConfigure, setPapiConfigure] = useState(false);
   const [envoi, setEnvoi] = useState(false);
   const [message, setMessage] = useState<{ titre: string; texte: string; ok?: boolean } | null>(null);
   const maj = (x: Partial<typeof VIDE>) => setF((v) => ({ ...v, ...x }));
@@ -60,16 +55,14 @@ export function FormulaireCompagnie({ ouvert, compagnieId, onFermer, onEnregistr
     setPartenaires([]);
     setRechercheP('');
     setModes([]);
-    setPapiConfigure(false);
   }, [ouvert, compagnieId]);
 
   useEffect(() => {
     const c = existante.data;
     if (!ouvert || !edition || !c) return;
-    setF({ ...VIDE, nom: c.nom || '', description: c.description || '', telephone: c.telephone || '', email: c.email || '', adresse: c.adresse || '', nif: c.nif || '', stat: c.stat || '', localisation: c.localisation?.id ? String(c.localisation.id) : '', modeVersement: c.mode_versement === 'automatique' ? 'automatique' : 'manuel', seuilVoyages: String(c.seuil_voyages || 5), papiActif: !!c.papi_actif });
+    setF({ ...VIDE, nom: c.nom || '', description: c.description || '', telephone: c.telephone || '', email: c.email || '', adresse: c.adresse || '', nif: c.nif || '', stat: c.stat || '', localisation: c.localisation?.id ? String(c.localisation.id) : '', seuilVoyages: String(c.seuil_voyages || 5) });
     setDesservies((c.provinces_desservies || []).map((p: any) => Number(p.id)));
     setModes((c.modes_paiement_acceptes || []).map((m: any) => ({ id: m.id, numero: m.numero || '', titulaire: m.titulaire || '' })));
-    setPapiConfigure(!!c.papi_configure);
   }, [existante.data, ouvert, edition]);
 
   const autres = useMemo(() => {
@@ -88,9 +81,7 @@ export function FormulaireCompagnie({ ouvert, compagnieId, onFermer, onEnregistr
     if (n === 1) {
       if (!f.localisation) return 'Choisissez la province du siège.';
       if (!f.nif.trim() || !f.stat.trim()) return 'Indiquez le NIF et le numéro STAT.';
-      if (f.papiActif && !papiConfigure && !f.papiCle.trim()) return 'Saisissez la clé API PAPI pour activer le paiement en ligne.';
     }
-    if (n === 2 && !edition && (compagnies.data || []).length > 0 && partenaires.length === 0) return 'Choisissez au moins une compagnie partenaire.';
     if (n === 3) {
       if (!f.adminPrenom.trim() || !f.adminNom.trim()) return 'Indiquez le prénom et le nom de l’administrateur.';
       if (!/^\S+@\S+\.\S+$/.test(f.adminEmail.trim())) return 'L’e-mail de l’administrateur n’est pas valide.';
@@ -118,11 +109,7 @@ export function FormulaireCompagnie({ ouvert, compagnieId, onFermer, onEnregistr
       comp_stat: f.stat.trim(),
       comp_localisation: Number(f.localisation),
       provinces_desservies: desservies,
-      comm_mode_versement: f.modeVersement,
       comm_seuil_voyages: Number(f.seuilVoyages),
-      papi_actif: f.papiActif,
-      ...(f.papiCle.trim() ? { papi_api_key: f.papiCle.trim() } : {}),
-      ...(f.papiSecret.trim() ? { papi_webhook_secret: f.papiSecret.trim() } : {}),
     };
     setEnvoi(true);
     try {
@@ -166,7 +153,7 @@ export function FormulaireCompagnie({ ouvert, compagnieId, onFermer, onEnregistr
             </Bouton>
           )}
           <Bouton icone={etape === etapes.length - 1 ? Check : undefined} onClick={suivant} chargement={envoi} className="flex-1">
-            {etape < etapes.length - 1 ? 'Continuer' : edition ? 'Enregistrer' : 'Créer la compagnie'}
+            {etape < etapes.length - 1 ? (etape === 2 && !edition && partenaires.length === 0 ? 'Passer cette étape' : 'Continuer') : edition ? 'Enregistrer' : 'Créer la compagnie'}
           </Bouton>
         </>
       }
@@ -224,13 +211,6 @@ export function FormulaireCompagnie({ ouvert, compagnieId, onFermer, onEnregistr
                 </option>
               ))}
             </Selecteur>
-            <Selecteur libelle="Mode de versement" value={f.modeVersement} onChange={(e) => maj({ modeVersement: e.target.value })}>
-              {Object.entries(MODES_VERSEMENT).map(([v, l]) => (
-                <option key={v} value={v}>
-                  {l}
-                </option>
-              ))}
-            </Selecteur>
             <Champ libelle="NIF" value={f.nif} inputMode="numeric" onChange={(e) => maj({ nif: e.target.value })} />
             <Champ libelle="STAT" value={f.stat} onChange={(e) => maj({ stat: e.target.value })} placeholder="N° statistique" />
           </div>
@@ -248,26 +228,14 @@ export function FormulaireCompagnie({ ouvert, compagnieId, onFermer, onEnregistr
               })}
             </div>
           </div>
-          <div className="flex flex-col gap-3 rounded-carte border border-ligne bg-white p-4">
-            <label className="flex cursor-pointer items-center gap-3">
-              <input type="checkbox" checked={f.papiActif} onChange={(e) => maj({ papiActif: e.target.checked })} className="h-5 w-5 accent-ocean-800" />
-              <span>
-                <b className="block text-[14px]">Paiement en ligne (PAPI)</b>
-                <span className="text-[12.5px] font-semibold text-encre-douce">{papiConfigure ? 'Clé PAPI déjà configurée' : 'Les clients paient en ligne via PAPI'}</span>
-              </span>
-            </label>
-            {f.papiActif && (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Champ libelle="Clé API PAPI" type="password" autoComplete="off" value={f.papiCle} onChange={(e) => maj({ papiCle: e.target.value })} aide={papiConfigure ? 'Laissez vide pour garder la clé actuelle.' : undefined} />
-                <Champ libelle="Secret du webhook" type="password" autoComplete="off" value={f.papiSecret} onChange={(e) => maj({ papiSecret: e.target.value })} />
-              </div>
-            )}
-          </div>
         </div>
       ) : etape === 2 ? (
         <div className="flex flex-col gap-3">
+          <p className="m-0 rounded-xl bg-ocean-50 p-3 text-[13.5px] font-bold leading-relaxed text-ocean-950">
+            Facultatif, mais recommandé. Vous pouvez passer cette étape : l’administrateur pourra ajouter des partenaires plus tard.
+          </p>
           <p className="m-0 text-[14px] font-semibold leading-relaxed text-encre-douce">
-            Elles accueilleront les voitures de cette compagnie à destination : au départ, elles reçoivent le véhicule, le chauffeur et la liste des voyageurs, puis confirment l’arrivée. L’administrateur pourra en ajouter ou en retirer.
+            Les partenaires accueillent les voitures de cette compagnie à destination : au départ, ils reçoivent le véhicule, le chauffeur et la liste des voyageurs, puis confirment l’arrivée.
           </p>
           {(compagnies.data || []).length === 0 ? (
             <p className="m-0 rounded-xl bg-ocean-50 p-3 text-[14px] font-bold text-ocean-800">C’est la première compagnie : aucun partenaire à choisir pour le moment.</p>

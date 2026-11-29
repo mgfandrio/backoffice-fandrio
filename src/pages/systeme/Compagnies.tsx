@@ -89,7 +89,7 @@ export default function Compagnies() {
                       <span>
                         <b className="block">{c.nom}</b>
                         <span className="text-[12px] font-semibold text-encre-douce">
-                          {[c.mode_vip && 'VIP', c.mode_premium && 'Premium', c.papi_actif && 'Paiement en ligne'].filter(Boolean).join(' · ') || 'Classique'}
+                          {[c.mode_vip && 'VIP', c.mode_premium && 'Premium'].filter(Boolean).join(' · ') || 'Classique'}
                         </span>
                       </span>
                     </span>
@@ -160,23 +160,6 @@ function FicheCompagnie({ compagnieId, suspendu, onFermer, onModifier }: { compa
     } finally {
       setOccupe(false);
     }
-  };
-
-  const basculerPapi = (v: boolean) => {
-    if (v && !c.papi_configure) return setMessage({ titre: 'Clé PAPI manquante', texte: 'Ajoutez la clé API PAPI avec « Modifier » (étape Activité) avant d’activer le paiement en ligne.' });
-    agir(() =>
-      api.put(`/api/admin/compagnies/updateCompagnie/${compagnieId}`, {
-        comp_nom: c.nom,
-        comp_nif: c.nif,
-        comp_stat: c.stat,
-        comp_description: c.description,
-        comp_phone: c.telephone,
-        comp_email: c.email,
-        comp_adresse: c.adresse,
-        comp_localisation: c.localisation?.id,
-        papi_actif: v,
-      })
-    );
   };
 
   const active = Number(c?.statut) === 1;
@@ -268,11 +251,10 @@ function FicheCompagnie({ compagnieId, suspendu, onFermer, onModifier }: { compa
 
           <h3 className="m-0 text-[15px] font-extrabold">Options</h3>
           <Carte className="overflow-hidden p-0">
-            <Option titre="Paiement en ligne" detail={c.papi_configure ? 'Clé PAPI configurée' : 'Clé PAPI à ajouter (Modifier)'} actif={!!c.papi_actif} onChange={basculerPapi} desactive={occupe} />
             <Option titre="Offres VIP" detail="Véhicules et trajets VIP" actif={!!c.mode_vip} onChange={(v) => agir(() => api.patch(`/api/admin/compagnies/${c.id}/modes`, { mode_vip: v }))} desactive={occupe} />
             <Option titre="Offres Premium" detail="Véhicules et trajets Premium" actif={!!c.mode_premium} onChange={(v) => agir(() => api.patch(`/api/admin/compagnies/${c.id}/modes`, { mode_premium: v }))} desactive={occupe} />
             <Option titre="Commission active" detail="Prélever la commission FANDRIO sur les ventes en ligne" actif={c.commission_active !== false} onChange={(v) => agir(() => api.patch(`/api/admin/commissions/compagnies/${c.id}/toggle`, { actif: v }))} desactive={occupe} />
-            <div className="flex flex-wrap items-center gap-3 border-b border-separateur px-4 py-3">
+            <div className="flex flex-wrap items-center gap-3 px-4 py-3">
               <span className="min-w-[200px] flex-1">
                 <b className="block text-[14px]">Versement de la commission</b>
                 <span className="text-[12.5px] font-semibold text-encre-douce">Nombre de voyages terminés avant de verser (au plus tard 30 jours)</span>
@@ -285,22 +267,12 @@ function FicheCompagnie({ compagnieId, suspendu, onFermer, onModifier }: { compa
                 ))}
               </Selecteur>
             </div>
-            <div className="flex flex-wrap items-center gap-3 px-4 py-3">
-              <span className="min-w-[200px] flex-1">
-                <b className="block text-[14px]">Mode de versement</b>
-                <span className="text-[12.5px] font-semibold text-encre-douce">Automatique : le lien de paiement est envoyé dès que la tranche est atteinte</span>
-              </span>
-              <Selecteur libelle="Mode de versement" libelleCache value={c.mode_versement === 'automatique' ? 'automatique' : 'manuel'} disabled={occupe} onChange={(ev) => agir(() => api.patch(`/api/admin/commissions/compagnies/${c.id}/versement`, { mode: ev.target.value }), ev.target.value === 'automatique' ? 'Mode automatique : le lien de paiement sera envoyé à chaque tranche.' : 'Mode manuel : la compagnie cliquera « Verser la commission ».')} className="w-[220px]">
-                <option value="manuel">Manuel</option>
-                <option value="automatique">Automatique</option>
-              </Selecteur>
-            </div>
           </Carte>
 
           <h3 className="m-0 text-[15px] font-extrabold">Compagnies partenaires</h3>
           <Carte className="p-4">
             {(c.partenaires || []).length === 0 ? (
-              <p className="m-0 text-[14px] font-semibold text-alerte">Aucune compagnie partenaire : le suivi des voitures se fera sans compagnie de réception.</p>
+              <p className="m-0 text-[14px] font-semibold text-alerte">Aucune compagnie partenaire (recommandé d’en avoir) : le suivi des voitures se fera sans compagnie de réception.</p>
             ) : (
               <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
                 {c.partenaires.map((p: any) => (

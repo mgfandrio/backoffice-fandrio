@@ -79,3 +79,9 @@ export function pluriel(n: number, mot: string, motPluriel?: string): string {
 export function initiales(texte?: string | null): string {
   return (texte || '?').split(/\s+/).filter(Boolean).slice(0, 2).map((m) => m[0]!.toUpperCase()).join('');
 }
+
+/** Part de la compagnie sur un versement (voiture de particulier) : « 10 % » ou « montant fixe 50 000 Ar / voyage ». */
+export function partCompagnieVersement(v: { mode_part?: number | string | null; taux_compagnie?: number | string | null; montant_fixe_compagnie?: number | string | null }): string {
+  if (Number(v?.mode_part) === 2) return `montant fixe ${ariary(v.montant_fixe_compagnie)} / voyage`;
+  return `${String(v?.taux_compagnie ?? '').replace('.', ',')} %`;
+}

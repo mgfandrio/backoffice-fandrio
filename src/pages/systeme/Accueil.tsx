@@ -22,6 +22,7 @@ const donnees = (r: any) => (r && r.statut !== false && 'data' in r ? r.data : n
 /** Collecte : 2 = payée ; en attente, ou en retard si l'échéance (JJ/MM/AAAA) est passée. */
 function etatCollecte(c: any): 'payee' | 'attente' | 'retard' {
   if (Number(c?.statut) === 2) return 'payee';
+  if (Number(c?.statut) === 3) return 'attente'; // versement déclaré, à vérifier
   const [j, m, a] = String(c?.date_prevue || '').split('/').map(Number);
   const echeance = a ? new Date(a, m - 1, j) : null;
   const auj = new Date();
@@ -202,7 +203,15 @@ export default function AccueilSysteme() {
                   </td>
                   <td className="whitespace-nowrap text-right font-extrabold tabular-nums">{ariary(c.montant_commission)}</td>
                   <td className="whitespace-nowrap font-semibold tabular-nums">{c.date_prevue}</td>
-                  <td>{etatCollecte(c) === 'retard' ? <Pastille libelle="En retard" tonalite="danger" /> : <Pastille libelle="En attente" tonalite="alerte" />}</td>
+                  <td>
+                    {Number(c.statut) === 3 ? (
+                      <Pastille libelle="Versement à vérifier" tonalite="info" />
+                    ) : etatCollecte(c) === 'retard' ? (
+                      <Pastille libelle="En retard" tonalite="danger" />
+                    ) : (
+                      <Pastille libelle="En attente" tonalite="alerte" />
+                    )}
+                  </td>
                 </tr>
               ))}
             </Tableau>

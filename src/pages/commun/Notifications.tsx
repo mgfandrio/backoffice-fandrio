@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Bell, BellOff, Bus, CheckCheck, CircleCheck, CircleX, Clock, Flag, Landmark, Ticket, Users } from 'lucide-react';
+import { AlertTriangle, Bell, BellOff, Bus, CheckCheck, CircleCheck, CircleX, Clock, Flag, Landmark, RotateCcw, ShieldCheck, Ticket, Users, Wallet } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { api, messageErreur } from '@/api/client';
 import { obtenir, useNonLues } from '@/api/requetes';
@@ -35,6 +35,17 @@ function apparence(type: number): { icone: LucideIcon; ton: string } {
       return { icone: Clock, ton: 'bg-alerte-fond text-alerte' };
     case 17:
       return { icone: Users, ton: 'bg-neutre-fond text-neutre' };
+    // Urgentes (20 à 25) : une action est attendue
+    case 20:
+      return { icone: ShieldCheck, ton: 'bg-danger text-white' };
+    case 21:
+    case 25:
+      return { icone: Wallet, ton: 'bg-danger text-white' };
+    case 22:
+    case 23:
+      return { icone: RotateCcw, ton: 'bg-danger text-white' };
+    case 24:
+      return { icone: Landmark, ton: 'bg-danger text-white' };
     default:
       return { icone: Bell, ton: 'bg-neutre-fond text-neutre' };
   }
@@ -45,7 +56,8 @@ export default function Notifications() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [filtre, setFiltre] = useState<'toutes' | 'non_lues'>('toutes');
-  const { data: nonLues = 0 } = useNonLues();
+  const nonLuesQ = useNonLues();
+  const nonLues = nonLuesQ.data?.count || 0;
 
   const liste = useInfiniteQuery({
     queryKey: ['notifications', 'liste'],
@@ -66,7 +78,13 @@ export default function Notifications() {
   const ouvrir = (n: any) => {
     if (Number(n.notif_statut) !== 3) lire.mutate(n.notif_id);
     const type = Number(n.notif_type);
+    if (utilisateur?.role === 3) {
+      if (type === 24) return navigate('/systeme/collectes?filtre=a_verifier');
+    }
     if (utilisateur?.role === 2) {
+      if (type === 20) return navigate('/compagnie/paiements-a-verifier');
+      if (type === 23) return navigate('/compagnie/remboursements');
+      if (type === 25) return navigate('/compagnie/portefeuille');
       if (type >= 13 && type <= 17) return navigate('/compagnie/suivi');
       if (type === 8) return navigate('/compagnie/portefeuille');
       if (n.res_id) return navigate('/compagnie/reservations');
@@ -115,24 +133,30 @@ export default function Notifications() {
             {affichees.map((n, i) => {
               const a = apparence(Number(n.notif_type));
               const nonLue = Number(n.notif_statut) !== 3;
+              const urgent = !!n.urgent;
               return (
                 <li key={n.notif_id} className={i ? 'border-t border-separateur' : ''}>
                   <button
                     type="button"
                     onClick={() => ouvrir(n)}
-                    className={`flex w-full items-start gap-3 px-4 py-3.5 text-left hover:bg-[#F8FAFD] ${nonLue ? 'bg-ocean-50/60' : ''}`}
+                    className={`flex w-full items-start gap-3 px-4 py-3.5 text-left ${
+                      urgent ? 'border-l-4 border-danger bg-danger-fond hover:bg-danger-fond/70' : `hover:bg-[#F8FAFD] ${nonLue ? 'bg-ocean-50/60' : ''}`
+                    }`}
                   >
                     <span className={`flex h-10 w-10 flex-none items-center justify-center rounded-xl ${a.ton}`}>
                       <a.icone className="h-5 w-5" aria-hidden />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-baseline gap-2">
-                        <b className="min-w-0 flex-1 text-sm">{n.notif_titre}</b>
+                        <b className={`min-w-0 flex-1 text-sm ${urgent ? 'text-danger' : ''}`}>
+                          {urgent && <span className="mr-1.5 inline-block rounded bg-danger px-1.5 py-px align-middle text-[10.5px] font-extrabold uppercase tracking-wide text-white">Urgent</span>}
+                          {n.notif_titre}
+                        </b>
                         <span className="flex-none text-xs font-semibold text-gris">{depuis(n.created_at || n.notif_date_envoi)}</span>
                       </span>
-                      <span className="mt-0.5 block text-[13px] font-semibold leading-relaxed text-encre-douce">{n.notif_message}</span>
+                      <span className={`mt-0.5 block text-[13px] font-semibold leading-relaxed ${urgent ? 'text-danger' : 'text-encre-douce'}`}>{n.notif_message}</span>
                     </span>
-                    {nonLue && <span className="mt-1.5 h-2.5 w-2.5 flex-none rounded-full bg-ocean-500" aria-label="Non lue" />}
+                    {nonLue && <span className={`mt-1.5 h-2.5 w-2.5 flex-none rounded-full ${urgent ? 'bg-danger' : 'bg-ocean-500'}`} aria-label="Non lue" />}
                   </button>
                 </li>
               );

@@ -97,7 +97,7 @@ export async function exporterPlateforme(d: DonneesExportPlateforme): Promise<vo
       { titre: 'Compagnie', cle: 'compagnie', largeur: 24 },
       { titre: 'Trajet', cle: 'trajet', largeur: 32 },
       { titre: 'Opérateur', cle: 'operateur', largeur: 15 },
-      { titre: 'Référence PAPI', cle: 'reference', largeur: 22 },
+      { titre: 'Référence du paiement', cle: 'reference', largeur: 22 },
       { titre: 'Billets', cle: 'billets', largeur: 9 },
       { titre: 'Montant', cle: 'montant', largeur: 15, ar: true },
       { titre: 'Commission', cle: 'commission', largeur: 14, ar: true },
@@ -116,7 +116,7 @@ export async function exporterPlateforme(d: DonneesExportPlateforme): Promise<vo
       { titre: 'Période', cle: 'periode', largeur: 26 },
       { titre: 'Ventes de la période', cle: 'ventes', largeur: 20, ar: true },
       { titre: 'Commission', cle: 'commission', largeur: 16, ar: true },
-      { titre: 'Mode', cle: 'mode', largeur: 16 },
+      { titre: 'Versement', cle: 'mode', largeur: 30 },
     ],
     co,
     co.length ? { payee_le: 'Total', ventes: co.reduce((s, x) => s + x.ventes, 0), commission: co.reduce((s, x) => s + x.commission, 0) } : undefined

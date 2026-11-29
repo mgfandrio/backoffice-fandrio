@@ -7,6 +7,7 @@ import { useAuth } from '@/auth/AuthContext';
 import { Bouton, Carte, Dialogue, Erreur, Pastille, Squelette, Vide } from '@/components/ui';
 import { Tiroir } from '@/components/ui/Tiroir';
 import { Barre, Kpi, Tableau } from '@/components/tableau';
+import { RestesAPayer } from '@/components/paiements/RestesAPayer';
 import { DonneesFiche, donneesFiche, ImpressionFiche, telechargerFichePdf } from '@/components/impression/FicheVoyageurs';
 import { ariary, dateISO, heure, nombre, pluriel } from '@/utils/format';
 
@@ -83,6 +84,8 @@ export default function Reservations() {
         <Kpi icone={Ticket} libelle="Réservations confirmées" valeur={nombre(resume?.total_reservations)} chargement={liste.isLoading} />
         <Kpi icone={Users} libelle={`Voyages ${ONGLETS.find((o) => o.cle === statut)?.libelle.toLowerCase()} avec des billets`} valeur={nombre(total)} chargement={liste.isLoading} />
       </section>
+
+      <RestesAPayer />
 
       <Carte className="flex min-w-0 flex-col overflow-hidden">
         <div className="flex flex-wrap items-center gap-3 border-b border-separateur p-4">
@@ -274,7 +277,10 @@ function DetailBillets({ voyage, onFermer, onFiche }: { voyage: any; onFermer: (
                     <td>
                       <Pastille libelle={b.canal === 'guichet' ? 'Espèces' : b.type_paiement?.nom || '—'} tonalite={b.canal === 'guichet' ? 'neutre' : 'info'} point={false} />
                     </td>
-                    <td className="whitespace-nowrap text-right font-extrabold tabular-nums">{ariary(b.montant_total)}</td>
+                    <td className="whitespace-nowrap text-right font-extrabold tabular-nums">
+                      {ariary(b.montant_total)}
+                      {Number(b.montant_restant) > 0 && <span className="block text-[12.5px] font-extrabold text-danger">Reste {ariary(b.montant_restant)}</span>}
+                    </td>
                   </tr>
                 ))}
               </Tableau>

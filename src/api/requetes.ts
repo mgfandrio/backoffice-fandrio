@@ -8,12 +8,16 @@ export async function obtenir<T = any>(url: string, params?: Record<string, unkn
   return r.data as T;
 }
 
-/** Notifications non lues (cloche de la barre du haut), relu chaque minute. */
+/** Notifications non lues (cloche de la barre du haut) et urgentes (en rouge), relu chaque minute. */
 export function useNonLues() {
   const { utilisateur } = useAuth();
   return useQuery({
     queryKey: ['notifications', 'non-lues'],
-    queryFn: async () => Number((await obtenir('/api/notifications/unread-count')).count) || 0,
+    queryFn: async () => {
+      const r = await obtenir('/api/notifications/unread-count');
+      const d = r?.data && typeof r.data === 'object' ? r.data : r;
+      return { count: Number(d?.count) || 0, urgentes: Number(d?.urgentes) || 0 };
+    },
     enabled: !!utilisateur,
     refetchInterval: 60_000,
   });
@@ -41,10 +45,16 @@ export function useCompteursCompagnie() {
     enabled: actif,
     refetchInterval: 5 * 60_000,
   });
-  return { suivi, planning, versements };
+  // Paiements des clients à vérifier (pastille ROUGE, relue toutes les 30 s)
+  const paiements = useQuery({
+    queryKey: ['paiements', 'compteur'],
+    queryFn: async () => (await obtenir('/api/adminCompagnie/paiements/compteur')).data as { total: number; en_retard: number },
+    enabled: actif,
+    refetchInterval: 30_000,
+  });
+  return { suivi, planning, versements, paiements };
 }
 
-/** Pastille du menu de l'admin système : cas de paiement à vérifier. */
 /** Demandes de partenariat pas encore traitées (site public). */
 export function useCompteurPartenaires() {
   const { utilisateur } = useAuth();
@@ -56,6 +66,18 @@ export function useCompteurPartenaires() {
   });
 }
 
+/** Vue globale de la commission FANDRIO (admin système) : pastille « versements à vérifier ». */
+export function useVueGlobaleCommission() {
+  const { utilisateur } = useAuth();
+  return useQuery({
+    queryKey: ['systeme', 'commission', 'vue-globale'],
+    queryFn: async () => (await obtenir('/api/admin/commissions/vue-globale')).data,
+    enabled: utilisateur?.role === 3,
+    refetchInterval: 2 * 60_000,
+  });
+}
+
+/** Pastille du menu de l'admin système : contrôle des paiements (cas en retard ou « rien reçu »). */
 export function useCompteurControle() {
   const { utilisateur } = useAuth();
   return useQuery({

@@ -1,12 +1,12 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Camera, CheckCheck, CheckCircle2, CircleX, Navigation, ScanLine, Users } from 'lucide-react';
+import { AlertTriangle, Banknote, Camera, CheckCheck, CheckCircle2, CircleX, Navigation, ScanLine, ShieldCheck, Users } from 'lucide-react';
 import { api, ErreurApi, messageErreur } from '@/api/client';
 import { obtenir } from '@/api/requetes';
 import { Bouton, Carte, Dialogue, Erreur, Pastille, Squelette, Vide } from '@/components/ui';
 import { LecteurCamera } from '@/components/embarquement/LecteurCamera';
-import { dateISO, heure, pluriel } from '@/utils/format';
+import { ariary, dateISO, heure, pluriel } from '@/utils/format';
 import { sons } from '@/utils/son';
 
 /**
@@ -16,13 +16,28 @@ import { sons } from '@/utils/son';
  * voyageurs : on décoche les absents, Entrée confirme.
  */
 
-type Ton = 'ok' | 'confirmer' | 'attention' | 'refus';
+type Ton = 'ok' | 'confirmer' | 'attention' | 'refus' | 'reste';
 interface Resultat {
   ton: Ton;
   titre: string;
   detail: string;
   billet?: any; // réponse de l'API (reservation, voyage, voyageurs)
   autreVoyageId?: number;
+  /** Billet payé à moitié : reste à encaisser avant de monter. */
+  reste?: { resId: number; montant: number };
+  /** Paiement mobile money pas encore vérifié par la compagnie. */
+  aVerifier?: { resId: number; reference: string; operateur?: string; montant: number };
+  /** Texte lu, pour relancer la lecture après le règlement. */
+  relire?: string;
+}
+interface Reglement {
+  type: 'reste' | 'paiement';
+  resId: number;
+  montant: number;
+  reference?: string;
+  operateur?: string;
+  relire?: string;
+  qui?: string;
 }
 interface Lecture {
   heure: string;
@@ -36,8 +51,9 @@ const STYLES: Record<Ton, { bloc: string; puce: string; icone: typeof CheckCircl
   confirmer: { bloc: 'border-ocean-800 bg-ocean-50', puce: 'bg-ocean-800', icone: Users },
   attention: { bloc: 'border-alerte-vif bg-alerte-fond', puce: 'bg-alerte-vif', icone: AlertTriangle },
   refus: { bloc: 'border-danger bg-danger-fond', puce: 'bg-danger', icone: CircleX },
+  reste: { bloc: 'border-danger bg-danger-fond', puce: 'bg-danger', icone: Banknote },
 };
-const TEXTE: Record<Ton, string> = { ok: 'text-succes', confirmer: 'text-ocean-800', attention: 'text-alerte', refus: 'text-danger' };
+const TEXTE: Record<Ton, string> = { ok: 'text-succes', confirmer: 'text-ocean-800', attention: 'text-alerte', refus: 'text-danger', reste: 'text-danger' };
 
 /** QR collé par la douchette (JSON ou base64) ou numéro de billet tapé à la main. */
 function corpsLecture(texte: string): Record<string, string> {
@@ -66,6 +82,8 @@ export default function Embarquement() {
   const [cloture, setCloture] = useState(false);
   const [envoi, setEnvoi] = useState(false);
   const [message, setMessage] = useState<{ titre: string; texte: string } | null>(null);
+  // Encaissement du reste ou confirmation du paiement (depuis le résultat ou la liste)
+  const [reglement, setReglement] = useState<Reglement | null>(null);
 
   // Départs du jour (hors annulés)
   const departs = useQuery({
@@ -127,8 +145,8 @@ export default function Embarquement() {
 
   // Le champ de lecture garde le curseur
   useEffect(() => {
-    if (!camera && !aBordManuel && !cloture && !message) champ.current?.focus();
-  }, [camera, aBordManuel, cloture, message, voyageId, resultat]);
+    if (!camera && !aBordManuel && !cloture && !message && !reglement) champ.current?.focus();
+  }, [camera, aBordManuel, cloture, message, reglement, voyageId, resultat]);
 
   const noter = (nom: string, libelle: string, ton: Ton) =>
     setHistorique((h) => [{ heure: new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }), nom, libelle, ton }, ...h].slice(0, 12));
@@ -152,7 +170,12 @@ export default function Embarquement() {
       actualiser();
     } catch (e) {
       sons.refus();
-      setResultat({ ton: 'refus', titre: 'Embarquement impossible', detail: messageErreur(e) });
+      if (e instanceof ErreurApi && e.corps?.code === 'reste_a_payer') {
+        const montant = Number(billet?.reservation?.reste_a_payer) || 0;
+        setResultat({ ton: 'reste', titre: montant ? `Reste à payer : ${ariary(montant)}` : 'Reste à payer', detail: messageErreur(e), billet, reste: { resId, montant } });
+      } else {
+        setResultat({ ton: 'refus', titre: 'Embarquement impossible', detail: messageErreur(e) });
+      }
     } finally {
       setEnvoi(false);
     }
@@ -193,6 +216,21 @@ export default function Embarquement() {
         noter(titulaire, 'Déjà à bord', 'attention');
         return;
       }
+      // Billet payé à moitié : encaisser le reste avant de faire monter
+      const reste = Number(billet?.reservation?.reste_a_payer) || 0;
+      if (reste > 0) {
+        sons.attention();
+        setResultat({
+          ton: 'reste',
+          titre: `Reste à payer : ${ariary(reste)}`,
+          detail: `${titulaire} a déjà payé ${ariary(billet?.reservation?.deja_paye)}. Encaissez ${ariary(reste)}, puis touchez « Marquer comme payé » pour le faire monter.`,
+          billet,
+          reste: { resId: Number(billet?.reservation?.res_id), montant: reste },
+          relire: t,
+        });
+        noter(titulaire, 'Reste à payer', 'reste');
+        return;
+      }
       if (restants.length === 1) {
         await embarquer(billet, [Number(restants[0].id)]);
         return;
@@ -202,6 +240,20 @@ export default function Embarquement() {
       setPresents(restants.map((v: any) => Number(v.id)));
       setResultat({ ton: 'confirmer', titre: `Billet valide · ${restants.length} voyageurs`, detail: 'Décochez les absents, puis appuyez sur Entrée ou sur « Mettre à bord ».', billet });
     } catch (e) {
+      // Paiement envoyé par le client mais pas encore vérifié : vérification sur place
+      if (e instanceof ErreurApi && e.status === 409 && e.corps?.validation === 'a_verifier') {
+        const d = e.corps?.data || {};
+        sons.attention();
+        setResultat({
+          ton: 'attention',
+          titre: 'Paiement à vérifier',
+          detail: 'Comparez la référence ci-dessous avec le SMS reçu sur le téléphone de la compagnie. Si elle correspond, confirmez le paiement : le billet sera relu tout seul.',
+          aVerifier: { resId: Number(d.res_id), reference: String(d.reference || ''), operateur: d.operateur || undefined, montant: Number(d.montant_attendu) || 0 },
+          relire: t,
+        });
+        noter(d.res_numero || (t.length > 24 ? 'QR code' : t), 'Paiement à vérifier', 'attention');
+        return;
+      }
       sons.refus();
       const m = e instanceof ErreurApi ? e.message : messageErreur(e);
       setResultat({ ton: 'refus', titre: 'Billet refusé', detail: m });
@@ -243,7 +295,39 @@ export default function Embarquement() {
       actualiser();
     } catch (e) {
       setABordManuel(null);
-      setMessage({ titre: 'Embarquement impossible', texte: messageErreur(e) });
+      if (e instanceof ErreurApi && e.corps?.code === 'reste_a_payer') {
+        setReglement({ type: 'reste', resId: Number(v.reservation_id), montant: Number(v.reste_a_payer) || 0, qui: nomVoyageur(v) });
+      } else {
+        setMessage({ titre: 'Embarquement impossible', texte: messageErreur(e) });
+      }
+    } finally {
+      setEnvoi(false);
+    }
+  };
+
+  /** « Marquer comme payé » (reste encaissé) ou « Confirmer le paiement » (référence vérifiée), puis relecture du billet. */
+  const regler = async () => {
+    const r = reglement;
+    if (!r) return;
+    setEnvoi(true);
+    try {
+      const reponse =
+        r.type === 'reste' ? await api.post(`/api/adminCompagnie/reservations/${r.resId}/regler-reste`) : await api.post(`/api/adminCompagnie/paiements/${r.resId}/confirmer`);
+      setReglement(null);
+      actualiser();
+      queryClient.invalidateQueries({ queryKey: ['paiements'] });
+      queryClient.invalidateQueries({ queryKey: ['restes'] });
+      queryClient.invalidateQueries({ queryKey: ['caisse'] });
+      if (r.relire) {
+        setEnvoi(false);
+        await lire(r.relire);
+      } else {
+        sons.ok();
+        setMessage({ titre: r.type === 'reste' ? 'Billet entièrement payé' : 'Paiement confirmé', texte: reponse.data?.message || 'C’est enregistré. Vous pouvez faire monter le voyageur.' });
+      }
+    } catch (e) {
+      setReglement(null);
+      setMessage({ titre: r.type === 'reste' ? 'Paiement non enregistré' : 'Paiement non confirmé', texte: messageErreur(e) });
     } finally {
       setEnvoi(false);
     }
@@ -393,6 +477,46 @@ export default function Embarquement() {
                     </Bouton>
                   </>
                 )}
+                {resultat.reste && (
+                  <div className="flex flex-col gap-3 rounded-xl border-2 border-danger bg-white p-4">
+                    <span className="text-[13px] font-extrabold uppercase tracking-wide text-danger">Ne pas faire monter avant le paiement</span>
+                    <b className="text-[30px] leading-none tabular-nums text-danger">Reste à payer : {ariary(resultat.reste.montant)}</b>
+                    <Bouton
+                      variante="succes"
+                      icone={Banknote}
+                      className="h-12"
+                      onClick={() => setReglement({ type: 'reste', resId: resultat.reste!.resId, montant: resultat.reste!.montant, relire: resultat.relire })}
+                    >
+                      Marquer comme payé
+                    </Bouton>
+                  </div>
+                )}
+                {resultat.aVerifier && (
+                  <div className="flex flex-col gap-3 rounded-xl border-2 border-alerte-vif bg-white p-4">
+                    <span className="text-[13px] font-bold text-encre-douce">
+                      Référence {resultat.aVerifier.operateur ? `${resultat.aVerifier.operateur} ` : ''}envoyée par le client
+                    </span>
+                    <b className="break-all text-[30px] leading-none tracking-wide tabular-nums text-encre">{resultat.aVerifier.reference || '—'}</b>
+                    <span className="text-[15px] font-bold text-encre">Montant attendu : {ariary(resultat.aVerifier.montant)}</span>
+                    <Bouton
+                      variante="succes"
+                      icone={ShieldCheck}
+                      className="h-12"
+                      onClick={() =>
+                        setReglement({
+                          type: 'paiement',
+                          resId: resultat.aVerifier!.resId,
+                          montant: resultat.aVerifier!.montant,
+                          reference: resultat.aVerifier!.reference,
+                          operateur: resultat.aVerifier!.operateur,
+                          relire: resultat.relire,
+                        })
+                      }
+                    >
+                      Confirmer le paiement
+                    </Bouton>
+                  </div>
+                )}
                 {resultat.autreVoyageId && (
                   <Bouton variante="secondaire" onClick={() => choisirVoyage(resultat.autreVoyageId!)}>
                     Passer à ce départ
@@ -412,7 +536,7 @@ export default function Embarquement() {
                     <li key={i} className="flex items-center gap-3 border-b border-separateur px-4 py-2.5 last:border-b-0">
                       <span className="w-12 text-[13px] font-bold tabular-nums text-encre-douce">{l.heure}</span>
                       <span className="min-w-0 flex-1 truncate text-[14px] font-bold">{l.nom}</span>
-                      <Pastille libelle={l.libelle} tonalite={l.ton === 'ok' ? 'succes' : l.ton === 'refus' ? 'danger' : 'alerte'} />
+                      <Pastille libelle={l.libelle} tonalite={l.ton === 'ok' ? 'succes' : l.ton === 'refus' || l.ton === 'reste' ? 'danger' : 'alerte'} />
                     </li>
                   ))}
                 </ul>
@@ -494,13 +618,27 @@ export default function Embarquement() {
                           <span className="text-[12px] font-semibold text-encre-douce">{v.canal === 'guichet' ? 'Guichet' : 'En ligne'}</span>
                         </td>
                         <td className="border-b border-separateur px-4 py-2.5">
-                          <Pastille libelle={v.embarque ? 'À bord' : 'Pas encore'} tonalite={v.embarque ? 'succes' : 'neutre'} />
+                          <span className="flex flex-col items-start gap-1">
+                            <Pastille libelle={v.embarque ? 'À bord' : 'Pas encore'} tonalite={v.embarque ? 'succes' : 'neutre'} />
+                            {Number(v.reste_a_payer) > 0 && <Pastille libelle={`Reste ${ariary(v.reste_a_payer)}`} tonalite="danger" />}
+                          </span>
                         </td>
                         <td className="border-b border-separateur px-4 py-2.5 text-right">
-                          {!v.embarque && !parti && (
-                            <Bouton variante="secondaire" compact onClick={() => setABordManuel(v)}>
-                              Marquer à bord
+                          {!v.embarque && !parti && Number(v.reste_a_payer) > 0 ? (
+                            <Bouton
+                              variante="danger"
+                              compact
+                              onClick={() => setReglement({ type: 'reste', resId: Number(v.reservation_id), montant: Number(v.reste_a_payer), qui: nomVoyageur(v) })}
+                            >
+                              Marquer comme payé
                             </Bouton>
+                          ) : (
+                            !v.embarque &&
+                            !parti && (
+                              <Bouton variante="secondaire" compact onClick={() => setABordManuel(v)}>
+                                Marquer à bord
+                              </Bouton>
+                            )
                           )}
                         </td>
                       </tr>
@@ -528,6 +666,18 @@ export default function Embarquement() {
         {s?.embarques ?? aBord} voyageur(s) à bord sur {s?.confirmes ?? voyageurs.length} billet(s) confirmé(s).
         {absents > 0 && ` Les ${absents} absent(s) ne figureront pas sur la liste.`}
         {s?.compagnie_reception ? ` ${s.compagnie_reception.nom} recevra le détail du voyage et la liste des voyageurs.` : ' Aucune compagnie de réception : vous confirmerez vous-même l’arrivée.'} La voiture passera « En route » et la vente sera fermée.
+      </Dialogue>
+      <Dialogue
+        ouvert={!!reglement}
+        titre={reglement?.type === 'paiement' ? 'La référence correspond au SMS ?' : `Avez-vous encaissé ${ariary(reglement?.montant)} ?`}
+        confirmer={reglement?.type === 'paiement' ? 'Oui, confirmer le paiement' : 'Oui, marquer comme payé'}
+        chargement={envoi}
+        onConfirmer={regler}
+        onFermer={() => setReglement(null)}
+      >
+        {reglement?.type === 'paiement'
+          ? `Référence ${reglement.reference || ''}${reglement.operateur ? ` (${reglement.operateur})` : ''}, montant attendu ${ariary(reglement.montant)}. Confirmez seulement si vous avez bien reçu ce SMS : le client recevra son billet.`
+          : `${reglement?.qui ? `${reglement.qui} : ` : ''}le billet sera entièrement payé et l’argent compté dans la caisse du guichet. Ensuite, le voyageur pourra monter.`}
       </Dialogue>
       <Dialogue ouvert={!!message} titre={message?.titre || ''} onFermer={() => setMessage(null)}>
         {message?.texte}

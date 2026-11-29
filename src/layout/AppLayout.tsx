@@ -18,7 +18,9 @@ export function AppLayout() {
   const [tiroir, setTiroir] = useState(false);
   const [confirmerSortie, setConfirmerSortie] = useState(false);
   const [sortie, setSortie] = useState(false);
-  const { data: nonLues = 0 } = useNonLues();
+  const { data: compteNotifs } = useNonLues();
+  const nonLues = compteNotifs?.count || 0;
+  const urgentes = compteNotifs?.urgentes || 0;
   const entree = entreeDe(utilisateur?.role, location.pathname);
   const compagnie = utilisateur?.role === 2;
 
@@ -89,12 +91,16 @@ export function AppLayout() {
           <h1 className="m-0 min-w-0 flex-1 truncate text-xl font-extrabold">{entree?.libelle || 'FANDRIO'}</h1>
           <Link
             to="/notifications"
-            aria-label={nonLues ? `Notifications, ${nonLues} non lues` : 'Notifications'}
-            className="relative flex h-11 w-11 items-center justify-center rounded-xl border border-ligne text-ocean-950 hover:bg-ocean-50"
+            aria-label={nonLues ? `Notifications, ${nonLues} non lues${urgentes ? `, dont ${urgentes} urgentes` : ''}` : 'Notifications'}
+            className={`relative flex h-11 w-11 items-center justify-center rounded-xl border ${urgentes > 0 ? 'border-danger bg-danger-fond text-danger hover:bg-danger-fond' : 'border-ligne text-ocean-950 hover:bg-ocean-50'}`}
           >
             <Bell className="h-5 w-5" aria-hidden />
             {nonLues > 0 && (
-              <span className="absolute -right-1.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-white bg-ocean-800 px-1 text-[10px] font-extrabold text-white">
+              <span
+                className={`absolute -right-1.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-white px-1 text-[10px] font-extrabold text-white ${
+                  urgentes > 0 ? 'bg-danger-vif' : 'bg-ocean-800'
+                }`}
+              >
                 {nonLues > 99 ? '99+' : nonLues}
               </span>
             )}

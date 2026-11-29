@@ -49,8 +49,8 @@ export function ProgressionTranche({ tranche, pourCompagnie }: { tranche?: Tranc
 
 const ACTIONS: Record<string, { icone: LucideIcon; couleur: string }> = {
   tranche_creee: { icone: Landmark, couleur: 'text-alerte bg-alerte-fond' },
-  lien_envoye: { icone: CreditCard, couleur: 'text-ocean-800 bg-ocean-50' },
-  versement_lance: { icone: CreditCard, couleur: 'text-ocean-800 bg-ocean-50' },
+  versement_declare: { icone: CreditCard, couleur: 'text-ocean-800 bg-ocean-50' },
+  versement_refuse: { icone: TriangleAlert, couleur: 'text-danger bg-danger-fond' },
   versement_recu: { icone: CheckCircle2, couleur: 'text-succes bg-succes-fond' },
   versement_confirme: { icone: CheckCircle2, couleur: 'text-succes bg-succes-fond' },
   rappel: { icone: Bell, couleur: 'text-alerte bg-alerte-fond' },

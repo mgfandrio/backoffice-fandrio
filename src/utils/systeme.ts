@@ -1,11 +1,12 @@
 import type { Tonalite } from '@/components/ui';
 
 /**
- * Tranche de commission (état calculé par l'API) :
- * versée, à verser, averti (7 jours sans versement), suspendu (plus de 14 jours).
+ * Tranche de commission (état calculé par l'API) : versée, versement déclaré à vérifier
+ * par FANDRIO, à verser, averti (7 jours sans versement), suspendu (plus de 14 jours).
  */
-export function etatCollecte(c: any): { cle: 'payee' | 'attente' | 'retard'; libelle: string; tonalite: Tonalite } {
+export function etatCollecte(c: any): { cle: 'payee' | 'verifier' | 'attente' | 'retard'; libelle: string; tonalite: Tonalite } {
   if (Number(c?.statut) === 2 || c?.etat === 'verse') return { cle: 'payee', libelle: 'Versée', tonalite: 'succes' };
+  if (Number(c?.statut) === 3 || c?.etat === 'declare') return { cle: 'verifier', libelle: 'Versement à vérifier', tonalite: 'info' };
   if (c?.etat === 'suspendu') return { cle: 'retard', libelle: 'Non versée · suspension', tonalite: 'danger' };
   if (c?.etat === 'averti') return { cle: 'retard', libelle: 'Non versée · averti', tonalite: 'danger' };
   return { cle: 'attente', libelle: 'À verser', tonalite: 'alerte' };
@@ -15,11 +16,6 @@ export function etatCollecte(c: any): { cle: 'payee' | 'attente' | 'retard'; lib
 export const depuisJours = (c: any): string => {
   const j = Number(c?.jours_ecoules) || 0;
   return j <= 0 ? 'depuis aujourd’hui' : `depuis ${j} jour${j > 1 ? 's' : ''}`;
-};
-
-export const MODES_VERSEMENT: Record<string, string> = {
-  manuel: 'Manuel : la compagnie clique « Verser »',
-  automatique: 'Automatique : lien de paiement envoyé',
 };
 
 /** Choix proposés pour le nombre de voyages par versement (la valeur actuelle est toujours incluse). */

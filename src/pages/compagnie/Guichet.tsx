@@ -8,6 +8,7 @@ import { useAuth } from '@/auth/AuthContext';
 import { Bouton, Carte, Champ, Dialogue, Erreur, Squelette, Vide } from '@/components/ui';
 import { GrillePlan, LegendePlan, PlanSieges, SiegePlan } from '@/components/sieges/PlanSieges';
 import { DonneesTicket, ImpressionTicket } from '@/components/ticket/Ticket';
+import { RestesAPayer } from '@/components/paiements/RestesAPayer';
 import { ariary, dateISO, heure, jourRelatif, lireDate, pluriel } from '@/utils/format';
 
 import { saisirTelephone } from '../../utils/telephone';
@@ -70,6 +71,8 @@ export default function Guichet() {
   const [selection, setSelection] = useState<string[]>([]);
   const [fiches, setFiches] = useState<Record<string, Fiche>>({});
   const [embarquer, setEmbarquer] = useState(false);
+  // Le client paie tout (100) ou la moitié (50), le reste le jour du voyage
+  const [part, setPart] = useState<100 | 50>(100);
   const [recu, setRecu] = useState('');
   const [erreurs, setErreurs] = useState(false);
   const [confirmer, setConfirmer] = useState(false);
@@ -166,6 +169,7 @@ export default function Guichet() {
     setErreurs(false);
     setRecu('');
     setVente(null);
+    setPart(100);
   };
 
   const choisirVoyage = async (v: any) => {
@@ -193,11 +197,15 @@ export default function Guichet() {
 
   const tarif = Number(voyage?.trajet?.tarif) || 0;
   const total = tarif * selection.length;
+  // Moitié : arrondie au-dessus (même calcul que l'API)
+  const aEncaisser = part === 50 ? Math.ceil(total / 2) : total;
+  const resteJourJ = total - aEncaisser;
   const montantRecu = Number(recu.replace(/\s/g, '')) || 0;
   const trajet = voyage ? `${voyage.trajet?.province_depart} → ${voyage.trajet?.province_arrivee}` : '';
   const quand = voyage ? `${jourRelatif(voyage.date)} à ${heure(voyage.heure_depart)}` : '';
   const libres = sieges.filter((s) => s.statut === 'disponible').length;
-  const nomsManquants = selection.filter((c) => !(fiches[c]?.nom || '').trim());
+  // Nom OU prénom : un seul des deux suffit
+  const nomsManquants = selection.filter((c) => !(fiches[c]?.nom || '').trim() && !(fiches[c]?.prenom || '').trim());
 
   const demanderEncaissement = useCallback(() => {
     if (!voyage || selection.length === 0 || vente) return;
@@ -227,9 +235,10 @@ export default function Guichet() {
       const r = await api.post('/api/adminCompagnie/reservations/guichet', {
         voyage_id: voyage.id,
         embarquer,
+        part_payee: embarquer ? 100 : part,
         voyageurs: selection.map((code) => ({
           siege: code,
-          nom: fiches[code].nom.trim(),
+          nom: fiches[code].nom.trim() || undefined,
           prenom: fiches[code].prenom.trim() || undefined,
           telephone: fiches[code].telephone.trim() || undefined,
         })),
@@ -265,7 +274,8 @@ export default function Guichet() {
       heure: String(vente.heure || ''),
       vehicule: voyage?.voiture?.matricule,
       voyageurs: (vente.voyageurs || []).map((v: any) => ({ nom: v.nom, siege: String(v.siege) })),
-      montant: Number(vente.montant_total) || 0,
+      montant: Number(vente.montant_paye ?? vente.montant_total) || 0,
+      reste: Number(vente.reste_a_payer) || 0,
       qr,
       guichetier: `${utilisateur?.prenom || ''} ${(utilisateur?.nom || '').charAt(0)}.`.trim(),
       venduLe: new Date().toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
@@ -438,10 +448,16 @@ export default function Guichet() {
                 <span>
                   <b className="block text-[17px]">Vente enregistrée</b>
                   <span className="text-[14px] font-semibold text-encre">
-                    {ariary(vente.montant_total)} encaissés · billet n° <b className="tabular-nums">{vente.res_numero}</b>
+                    {ariary(vente.montant_paye ?? vente.montant_total)} encaissés · billet n° <b className="tabular-nums">{vente.res_numero}</b>
                   </span>
                 </span>
               </div>
+              {Number(vente.reste_a_payer) > 0 && (
+                <div role="status" className="rounded-xl border-2 border-danger bg-danger-fond p-4 text-danger">
+                  <b className="block text-[20px] tabular-nums">Reste à payer : {ariary(vente.reste_a_payer)}</b>
+                  <span className="text-[13.5px] font-semibold text-encre">À encaisser le jour du voyage, avant de monter. Le reste apparaîtra au scan du billet et dans la liste « Restes à payer ».</span>
+                </div>
+              )}
               <ul className="m-0 flex list-none flex-col gap-2 p-0">
                 {(vente.voyageurs || []).map((v: any) => (
                   <li key={v.siege} className="flex items-center gap-3 rounded-xl border border-separateur px-3 py-2.5">
@@ -484,9 +500,10 @@ export default function Guichet() {
                 <>
                   {erreurs && nomsManquants.length > 0 && (
                     <p role="alert" className="m-0 rounded-xl border border-danger-bord bg-danger-fond px-3 py-2.5 text-[13px] font-bold text-danger">
-                      Indiquez le nom du voyageur {nomsManquants.length > 1 ? `des sièges ${nomsManquants.join(', ')}` : `du siège ${nomsManquants[0]}`}.
+                      Indiquez le nom ou le prénom du voyageur {nomsManquants.length > 1 ? `des sièges ${nomsManquants.join(', ')}` : `du siège ${nomsManquants[0]}`}.
                     </p>
                   )}
+                  <p className="m-0 text-[12.5px] font-semibold text-encre-douce">Nom ou prénom : un seul des deux suffit.</p>
                   <div className="flex flex-col gap-3">
                     {selection.map((code) => {
                       const f = fiches[code] || FICHE_VIDE;
@@ -495,13 +512,13 @@ export default function Guichet() {
                           <legend className="px-1 text-[13px] font-extrabold text-ocean-800">Siège {code}</legend>
                           <div className="grid gap-2.5 sm:grid-cols-2">
                             <Champ
-                              libelle="Nom *"
+                              libelle="Nom"
                               value={f.nom}
                               ref={(el) => {
                                 champsNom.current[code] = el;
                               }}
                               onChange={(e) => majFiche(code, 'nom', e.target.value)}
-                              erreur={erreurs && !f.nom.trim() ? 'Obligatoire' : undefined}
+                              erreur={erreurs && !f.nom.trim() && !f.prenom.trim() ? 'Nom ou prénom obligatoire' : undefined}
                               placeholder="RAKOTO"
                               autoComplete="off"
                             />
@@ -514,31 +531,78 @@ export default function Guichet() {
                   </div>
 
                   <label className="flex cursor-pointer items-start gap-2.5 text-[14px] font-bold text-encre">
-                    <input type="checkbox" checked={embarquer} onChange={(e) => setEmbarquer(e.target.checked)} className="mt-0.5 h-[18px] w-[18px] accent-ocean-800" />
+                    <input
+                      type="checkbox"
+                      checked={embarquer}
+                      onChange={(e) => {
+                        setEmbarquer(e.target.checked);
+                        if (e.target.checked) setPart(100);
+                      }}
+                      className="mt-0.5 h-[18px] w-[18px] accent-ocean-800"
+                    />
                     <span>
                       Les voyageurs montent dans la voiture maintenant
-                      <span className="block text-[12.5px] font-semibold text-encre-douce">Ils seront marqués « à bord » sans scanner de billet.</span>
+                      <span className="block text-[12.5px] font-semibold text-encre-douce">Ils seront marqués « à bord » sans scanner de billet. Dans ce cas, le client paie tout.</span>
                     </span>
                   </label>
+
+                  <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
+                    <legend className="mb-2 p-0 text-[13px] font-extrabold text-encre">Le client paie</legend>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(
+                        [
+                          [100, 'Tout', ariary(total)],
+                          [50, 'La moitié', `${ariary(Math.ceil(total / 2))} · reste le jour du voyage`],
+                        ] as const
+                      ).map(([v, libelle, detail]) => {
+                        const interdit = v === 50 && embarquer;
+                        return (
+                          <label
+                            key={v}
+                            className={`flex cursor-pointer flex-col gap-0.5 rounded-xl p-3 ${part === v ? 'border-2 border-ocean-800 bg-ocean-50' : 'border-[1.5px] border-champ bg-white'} ${interdit ? 'cursor-not-allowed opacity-50' : ''}`}
+                          >
+                            <span className="flex items-center gap-2 text-[14px] font-extrabold text-encre">
+                              <input type="radio" name="part" checked={part === v} disabled={interdit} onChange={() => setPart(v)} className="h-[18px] w-[18px] accent-ocean-800" />
+                              {libelle}
+                            </span>
+                            <span className="text-[12.5px] font-semibold text-encre-douce">{detail}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                    {embarquer && <span className="text-[12.5px] font-semibold text-encre-douce">La moitié n’est pas possible pour un voyageur qui monte maintenant.</span>}
+                  </fieldset>
 
                   <div className="flex flex-col gap-3 border-t border-separateur pt-3">
                     <div className="flex items-baseline justify-between tabular-nums">
                       <span className="text-[14px] font-semibold text-encre-douce">
                         {selection.length} × {ariary(tarif)}
                       </span>
-                      <b className="text-[24px]">{ariary(total)}</b>
+                      <b className={part === 50 ? 'text-[16px] text-encre-douce' : 'text-[24px]'}>{ariary(total)}</b>
                     </div>
+                    {part === 50 && (
+                      <>
+                        <div className="flex items-baseline justify-between tabular-nums">
+                          <span className="text-[14px] font-bold text-encre">À encaisser maintenant</span>
+                          <b className="text-[24px]">{ariary(aEncaisser)}</b>
+                        </div>
+                        <div className="flex items-baseline justify-between rounded-xl bg-danger-fond px-3 py-2 tabular-nums text-danger">
+                          <span className="text-[13.5px] font-bold">Reste à payer le jour du voyage</span>
+                          <b className="text-[18px]">{ariary(resteJourJ)}</b>
+                        </div>
+                      </>
+                    )}
                     <div className="grid grid-cols-2 items-end gap-2.5">
-                      <Champ libelle="Montant reçu (Ar)" inputMode="numeric" value={recu} onChange={(e) => setRecu(e.target.value.replace(/[^\d\s]/g, ''))} placeholder={String(total)} />
-                      <div className={`flex h-11 items-center justify-between rounded-champ px-3 text-[13px] font-bold ${montantRecu && montantRecu < total ? 'bg-danger-fond text-danger' : 'bg-succes-fond text-succes'}`}>
-                        <span>{montantRecu && montantRecu < total ? 'Il manque' : 'À rendre'}</span>
-                        <b className="text-[16px] tabular-nums">{ariary(montantRecu ? Math.abs(montantRecu - total) : 0)}</b>
+                      <Champ libelle="Montant reçu (Ar)" inputMode="numeric" value={recu} onChange={(e) => setRecu(e.target.value.replace(/[^\d\s]/g, ''))} placeholder={String(aEncaisser)} />
+                      <div className={`flex h-11 items-center justify-between rounded-champ px-3 text-[13px] font-bold ${montantRecu && montantRecu < aEncaisser ? 'bg-danger-fond text-danger' : 'bg-succes-fond text-succes'}`}>
+                        <span>{montantRecu && montantRecu < aEncaisser ? 'Il manque' : 'À rendre'}</span>
+                        <b className="text-[16px] tabular-nums">{ariary(montantRecu ? Math.abs(montantRecu - aEncaisser) : 0)}</b>
                       </div>
                     </div>
                   </div>
 
                   <Bouton icone={Banknote} onClick={demanderEncaissement} touche="F9" className="h-12 text-[15px]">
-                    Encaisser {ariary(total)}
+                    Encaisser {ariary(aEncaisser)}
                   </Bouton>
                 </>
               )}
@@ -547,8 +611,11 @@ export default function Guichet() {
         </Carte>
       </div>
 
-      <Dialogue ouvert={confirmer} titre={`Encaisser ${ariary(total)} ?`} confirmer="Encaisser" chargement={envoi} onConfirmer={vendre} onFermer={() => setConfirmer(false)}>
-        {pluriel(selection.length, 'place')} (siège{selection.length > 1 ? 's' : ''} {selection.join(', ')}) pour {trajet}, {quand}, payée{selection.length > 1 ? 's' : ''} en espèces.
+      <RestesAPayer masquerSiVide />
+
+      <Dialogue ouvert={confirmer} titre={`Encaisser ${ariary(aEncaisser)} ?`} confirmer="Encaisser" chargement={envoi} onConfirmer={vendre} onFermer={() => setConfirmer(false)}>
+        {pluriel(selection.length, 'place')} (siège{selection.length > 1 ? 's' : ''} {selection.join(', ')}) pour {trajet}, {quand}, payée{selection.length > 1 ? 's' : ''} en espèces
+        {part === 50 && !embarquer ? ` à moitié : reste ${ariary(resteJourJ)} à payer le jour du voyage` : ''}.
         <br />
         Le billet sera confirmé immédiatement{embarquer ? ' et les voyageurs marqués à bord' : ''}.
       </Dialogue>

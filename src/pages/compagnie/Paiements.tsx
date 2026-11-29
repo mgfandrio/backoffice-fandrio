@@ -74,7 +74,7 @@ export default function Paiements() {
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 p-4 sm:px-7 sm:py-6">
       <div className="flex gap-3 rounded-carte border border-ocean-100 bg-ocean-50 p-4 text-ocean-800">
         <Info className="mt-0.5 h-5 w-5 flex-none" aria-hidden />
-        <p className="m-0 text-[14px] font-semibold leading-relaxed">Cochez les opérateurs que vous acceptez et indiquez le numéro qui reçoit l’argent des clients, avec le nom du titulaire du compte.</p>
+        <p className="m-0 text-[14px] font-semibold leading-relaxed">Cochez les opérateurs que vous acceptez et indiquez le numéro qui reçoit l’argent des clients, avec le nom du titulaire du compte. Gardez ce téléphone près de vous : chaque paiement se vérifie avec le SMS reçu, dans « Paiements à vérifier ». Les frais d’envoi et de retrait sont à la charge du client.</p>
       </div>
       {compagnie.isLoading ? (
         [0, 1, 2].map((i) => <Squelette key={i} className="h-32" />)

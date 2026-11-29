@@ -6,7 +6,7 @@ import { obtenir } from '@/api/requetes';
 import { Bouton, Carte, Dialogue, Erreur, Pastille, Selecteur, Squelette, Tiroir, Vide } from '@/components/ui';
 import type { Tonalite } from '@/components/ui';
 import { Kpi, Panneau, Tableau } from '@/components/tableau';
-import { ariary, jourRelatif, pluriel } from '@/utils/format';
+import { ariary, jourRelatif, partCompagnieVersement, pluriel } from '@/utils/format';
 import { dateFr } from '@/utils/periodes';
 
 /**
@@ -155,7 +155,7 @@ export default function Versements() {
                 <td className="font-bold">{v.trajet.libelle}</td>
                 <td>
                   <b className="block tabular-nums">{v.voiture.matricule}</b>
-                  <span className="text-[12px] font-semibold text-encre-douce">{v.chauffeur.nom || 'Sans chauffeur'} · compagnie {String(v.taux_compagnie).replace('.', ',')} %</span>
+                  <span className="text-[12px] font-semibold text-encre-douce">{v.chauffeur.nom || 'Sans chauffeur'} · compagnie {partCompagnieVersement(v)}</span>
                 </td>
                 <td className="min-w-[130px]">
                   <span className="flex items-center gap-2">
@@ -268,7 +268,7 @@ function PanneauVersement({ versement: v, onFermer, onRegle }: { versement: any;
               <b className="block text-[14.5px]">{v.chauffeur.nom || 'Sans chauffeur'}</b>
               <span className="text-[12.5px] font-semibold tabular-nums text-encre-douce">{[v.chauffeur.telephone, `voiture ${v.voiture.matricule}`].filter(Boolean).join(' · ')}</span>
             </span>
-            <Pastille libelle={`Compagnie : ${String(v.taux_compagnie).replace('.', ',')} %`} tonalite="marine" />
+            <Pastille libelle={`Compagnie : ${partCompagnieVersement(v)}`} tonalite="marine" />
           </div>
 
           <div>
@@ -276,7 +276,7 @@ function PanneauVersement({ versement: v, onFermer, onRegle }: { versement: any;
             <div className={ligne}><span>Ventes</span><b className="tabular-nums">{ariary(v.montant_ventes)}</b></div>
             <div className={ligne}><span>Commission FANDRIO (5 % des {ariary(enLigne)} vendus en ligne)</span><b className="tabular-nums">− {ariary(v.commission_fandrio)}</b></div>
             <div className={ligne}><span>À partager</span><b className="tabular-nums">{ariary(aPartager)}</b></div>
-            <div className={ligne}><span>Part de la compagnie ({String(v.taux_compagnie).replace('.', ',')} %)</span><b className="tabular-nums">{ariary(v.part_compagnie)}</b></div>
+            <div className={ligne}><span>Part de la compagnie ({partCompagnieVersement(v)})</span><b className="tabular-nums">{ariary(v.part_compagnie)}</b></div>
           </div>
           <div className="flex items-baseline justify-between rounded-2xl bg-ocean-950 px-4 py-3.5 text-white">
             <span className="text-[14px] font-bold">{v.etat === 'regle' ? 'Versé au chauffeur' : 'À verser au chauffeur'}</span>

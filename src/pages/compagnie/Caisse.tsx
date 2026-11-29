@@ -9,6 +9,9 @@ import { Kpi, Panneau, Tableau } from '@/components/tableau';
 import { DonneesBon, ImpressionBon } from '@/components/impression/BonCloture';
 import { ariary, dateISO, jourLong, lireDate, nombre, pluriel } from '@/utils/format';
 
+/** Ligne de caisse : vente entière, vente payée à moitié, ou reste payé le jour du voyage. */
+const libelleNature = (n?: string): string => (n === 'moitie' ? 'Vente (moitié)' : n === 'reste' ? 'Reste payé' : 'Vente');
+
 /**
  * Caisse du guichet : espèces encaissées par chaque vendeur sur une journée,
  * clôture du soir (comptage billet par billet ou total direct, écart, remarque)
@@ -188,13 +191,16 @@ export default function Caisse() {
               {ventes.isLoading ? (
                 <div className="p-5"><Squelette className="h-24" /></div>
               ) : (
-                <Tableau colonnes={[{ titre: 'Heure' }, { titre: 'Billet' }, { titre: 'Trajet' }, { titre: 'Départ' }, { titre: 'Places', droite: true }, { titre: 'Montant', droite: true }]}>
-                  {(ventes.data || []).map((v) => (
-                    <tr key={v.billet}>
+                <Tableau colonnes={[{ titre: 'Heure' }, { titre: 'Billet' }, { titre: 'Nature' }, { titre: 'Trajet' }, { titre: 'Départ' }, { titre: 'Places', droite: true }, { titre: 'Montant', droite: true }]}>
+                  {(ventes.data || []).map((v, i) => (
+                    <tr key={`${v.billet}-${v.nature || 'vente'}-${i}`}>
                       <td className="font-bold tabular-nums">{v.heure}</td>
                       <td className="tabular-nums">
                         {v.billet}
                         {v.annule && <span className="ml-2"><Pastille libelle="Voyage annulé" tonalite="neutre" point={false} /></span>}
+                      </td>
+                      <td>
+                        <Pastille libelle={libelleNature(v.nature)} tonalite={v.nature === 'reste' ? 'succes' : v.nature === 'moitie' ? 'alerte' : 'info'} point={false} />
                       </td>
                       <td>{v.trajet}</td>
                       <td className="tabular-nums text-encre-douce">{v.depart}</td>

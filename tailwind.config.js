@@ -19,7 +19,7 @@ export default {
         marine: { texte: '#A9C3DE', menu: '#C9D8EA', section: '#7F9BBB' },
         succes: { DEFAULT: '#0F6B40', fond: '#E6F4EC', vif: '#16A05D' },
         alerte: { DEFAULT: '#8F4F05', fond: '#FDF1E1', vif: '#E4A13A', bord: '#F2D3A6' },
-        danger: { DEFAULT: '#A8201A', fond: '#FDECEA', bord: '#F3C7C3' },
+        danger: { DEFAULT: '#A8201A', fond: '#FDECEA', bord: '#F3C7C3', vif: '#D93025' },
         neutre: { DEFAULT: '#4A5A70', fond: '#EEF1F5' },
       },
       fontFamily: { sans: ['Manrope', 'system-ui', 'sans-serif'] },

@@ -12,7 +12,10 @@ export interface DonneesTicket {
   heure: string;
   vehicule?: string | null;
   voyageurs: { nom: string; siege: string }[];
+  /** Montant encaissé. */
   montant: number;
+  /** Reste à payer le jour du voyage (billet payé à moitié). */
+  reste?: number;
   /** Contenu du QR (JSON du billet, le même que l'app mobile). */
   qr: string;
   guichetier: string;
@@ -72,6 +75,12 @@ export function Ticket({ t, qrImage }: { t: DonneesTicket; qrImage: string | nul
           <span className="font-semibold">Payé en espèces</span>
           <b>{ariary(t.montant)}</b>
         </div>
+        {!!t.reste && t.reste > 0 && (
+          <div className={ligne}>
+            <span className="font-extrabold">RESTE À PAYER</span>
+            <b>{ariary(t.reste)}</b>
+          </div>
+        )}
         <div className={ligne}>
           <span className="font-semibold">Vendu le</span>
           <b>{t.venduLe}</b>

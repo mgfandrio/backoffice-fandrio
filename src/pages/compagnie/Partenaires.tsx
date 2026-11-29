@@ -10,7 +10,7 @@ import { initiales, pluriel } from '@/utils/format';
 /**
  * Compagnies partenaires : elles accueillent les voitures de la compagnie à
  * destination (liste des voyageurs au départ, confirmation de l'arrivée).
- * Lien réciproque, actif dès l'ajout ; au moins un partenaire doit rester.
+ * Lien réciproque, actif dès l'ajout. Facultatif, mais recommandé.
  */
 export default function Partenaires() {
   const queryClient = useQueryClient();
@@ -71,6 +71,17 @@ export default function Partenaires() {
         </p>
       </div>
 
+      {!partenaires.isLoading && !partenaires.isError && (
+        <div className={`flex gap-3 rounded-carte border p-4 ${liste.length === 0 ? 'border-alerte-bord bg-alerte-fond text-alerte' : 'border-succes-fond bg-succes-fond text-succes'}`}>
+          <Handshake className="mt-0.5 h-5 w-5 flex-none" aria-hidden />
+          <p className="m-0 text-[14px] font-bold leading-relaxed">
+            {liste.length === 0
+              ? 'Nous vous recommandons d’avoir au moins une compagnie partenaire dans chaque province où vont vos voitures : vos voyageurs sont mieux suivis jusqu’à l’arrivée.'
+              : 'Bien : vos voitures sont suivies jusqu’à destination. Nous recommandons un partenaire dans chaque province où vont vos voitures.'}
+          </p>
+        </div>
+      )}
+
       <div className="grid items-start gap-4 xl:grid-cols-2">
         <Carte className="overflow-hidden">
           <div className="border-b border-separateur px-5 py-4">
@@ -87,7 +98,7 @@ export default function Partenaires() {
             </div>
           ) : liste.length === 0 ? (
             <Vide icone={Handshake} titre="Aucune compagnie partenaire">
-              Ajoutez au moins une compagnie (colonne de droite) pour suivre vos voitures jusqu’à destination.
+              Facultatif, mais recommandé : ajoutez une compagnie (colonne de droite) pour suivre vos voitures jusqu’à destination.
             </Vide>
           ) : (
             <Tableau colonnes={[{ titre: 'Compagnie' }, { titre: 'Province' }, { titre: 'Téléphone' }, { titre: 'Action', cache: true }]}>
@@ -106,15 +117,7 @@ export default function Partenaires() {
                   <td className="font-semibold">{c.province?.nom || '—'}</td>
                   <td className="font-semibold tabular-nums">{c.telephone || '—'}</td>
                   <td className="text-right">
-                    <Bouton
-                      variante="danger"
-                      compact
-                      onClick={() =>
-                        liste.length <= 1
-                          ? setMessage({ titre: 'Dernier partenaire', texte: 'Votre compagnie doit garder au moins une compagnie partenaire. Ajoutez-en une autre avant de retirer celle-ci.' })
-                          : setRetrait(c)
-                      }
-                    >
+                    <Bouton variante="danger" compact onClick={() => setRetrait(c)}>
                       Retirer
                     </Bouton>
                   </td>
@@ -167,7 +170,7 @@ export default function Partenaires() {
         Le lien est réciproque et actif tout de suite : vous recevrez le suivi de ses voitures vers votre province, et elle celui des vôtres vers la sienne.
       </Dialogue>
       <Dialogue ouvert={!!retrait} titre={`Retirer ${retrait?.nom || ''} ?`} confirmer="Retirer" danger chargement={envoi} onConfirmer={retirer} onFermer={() => setRetrait(null)}>
-        Vous ne recevrez plus le suivi de ses voitures et elle ne recevra plus celui des vôtres. Vos voyages pas encore partis vers {retrait?.province?.nom || 'sa province'} n’auront plus de compagnie de réception.
+        Vous ne recevrez plus le suivi de ses voitures et elle ne recevra plus celui des vôtres. Vos voyages pas encore partis vers {retrait?.province?.nom || 'sa province'} n’auront plus de compagnie de réception.{liste.length <= 1 ? ' C’est votre dernier partenaire : vous pourrez en ajouter un autre plus tard.' : ''}
       </Dialogue>
       <Dialogue ouvert={!!message} titre={message?.titre || ''} onFermer={() => setMessage(null)}>
         {message?.texte}

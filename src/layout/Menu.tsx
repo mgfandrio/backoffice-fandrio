@@ -1,7 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import { LogOut } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
-import { useCompteurControle, useCompteurPartenaires, useCompteursCompagnie } from '@/api/requetes';
+import { useCompteurControle, useCompteurPartenaires, useCompteursCompagnie, useVueGlobaleCommission } from '@/api/requetes';
 import { menuDe } from '@/navigation/menus';
 import { initiales } from '@/utils/format';
 import logoFandrio from '@/assets/logo-fandrio.png';
@@ -9,10 +9,23 @@ import logoFandrio from '@/assets/logo-fandrio.png';
 /** Menu latéral bleu marine, selon le rôle (maquette « Back-office web »). */
 export function Menu({ onNaviguer, onDeconnexion }: { onNaviguer?: () => void; onDeconnexion: () => void }) {
   const { utilisateur } = useAuth();
-  const { suivi, planning, versements } = useCompteursCompagnie();
+  const { suivi, planning, versements, paiements } = useCompteursCompagnie();
   const controle = useCompteurControle();
   const partenaires = useCompteurPartenaires();
-  const compteurs = { suivi: suivi.data?.total || 0, planning: planning.data?.total || 0, controle: controle.data?.total || 0, versements: versements.data?.retard || 0, partenaires: partenaires.data?.total || 0 };
+  const commission = useVueGlobaleCommission();
+  // Contrôle : cas en retard, ou remboursements que le client dit ne pas avoir reçus
+  const controleUrgents = ((controle.data?.cas || []) as any[]).filter((c) => c.en_retard || c.cas === 'non_recu').length;
+  const compteurs = {
+    suivi: suivi.data?.total || 0,
+    planning: planning.data?.total || 0,
+    controle: controleUrgents,
+    versements: versements.data?.retard || 0,
+    partenaires: partenaires.data?.total || 0,
+    paiements: paiements.data?.total || 0,
+    collectes: Number(commission.data?.totaux?.nb_a_verifier) || 0,
+  };
+  // Pastilles rouges : un client ou une compagnie attend une vérification
+  const rouges = new Set(['paiements', 'controle']);
   const sections = menuDe(utilisateur?.role);
   const nom = `${utilisateur?.prenom || ''} ${utilisateur?.nom || ''}`.trim();
   const sousTitre = utilisateur?.role === 3 ? 'Administration' : utilisateur?.compagnie?.nom || 'Ma compagnie';
@@ -52,7 +65,12 @@ export function Menu({ onNaviguer, onDeconnexion }: { onNaviguer?: () => void; o
                   <e.icone className="h-[19px] w-[19px] flex-none" aria-hidden />
                   <span className="min-w-0 leading-tight">{e.libelle}</span>
                   {n > 0 && (
-                    <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-alerte-vif px-1.5 text-[11px] font-extrabold text-[#2B1700]" aria-label={`${n} à traiter`}>
+                    <span
+                      className={`ml-auto flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-extrabold ${
+                        e.compteur && rouges.has(e.compteur) ? 'bg-danger-vif text-white' : 'bg-alerte-vif text-[#2B1700]'
+                      }`}
+                      aria-label={`${n} à traiter`}
+                    >
                       {n}
                     </span>
                   )}

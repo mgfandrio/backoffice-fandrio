@@ -302,7 +302,10 @@ export function DetailVoyage({ voyageId, apercu, onFermer, onModifier }: { voyag
                           <span className="text-[12px] font-semibold text-encre-douce">{p.canal === 'guichet' ? 'Guichet' : 'En ligne'}</span>
                         </td>
                         <td>
-                          <Pastille libelle={p.embarque ? 'À bord' : 'Pas encore'} tonalite={p.embarque ? 'succes' : 'neutre'} />
+                          <span className="flex flex-wrap gap-1">
+                            <Pastille libelle={p.embarque ? 'À bord' : 'Pas encore'} tonalite={p.embarque ? 'succes' : 'neutre'} />
+                            {Number(p.reste_a_payer) > 0 && <Pastille libelle={`Reste à payer ${ariary(p.reste_a_payer)}`} tonalite="danger" />}
+                          </span>
                         </td>
                       </tr>
                     ))}

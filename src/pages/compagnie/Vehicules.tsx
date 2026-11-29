@@ -75,7 +75,7 @@ export default function Vehicules() {
                 <td className="font-semibold">{CATEGORIES[v.voit_categorie || 'classique']}</td>
                 <td className="text-right font-bold tabular-nums">{v.voit_places}</td>
                 <td className={`font-semibold ${v.chauffeur ? '' : 'text-alerte'}`}>{nomChauffeur(v.chauffeur) || 'Aucun chauffeur'}</td>
-                <td>{Number(v.voit_proprietaire) === 2 ? <Pastille libelle={`Particulier · ${String(v.voit_taux_compagnie ?? '').replace('.', ',')} %`} tonalite="info" /> : <span className="text-[13px] font-semibold text-encre-douce">Compagnie</span>}</td>
+                <td>{Number(v.voit_proprietaire) === 2 ? <Pastille libelle={`Particulier · ${partCompagnie(v)}`} tonalite="info" /> : <span className="text-[13px] font-semibold text-encre-douce">Compagnie</span>}</td>
                 <td>{Number(v.voit_statut) === 1 ? <Pastille libelle="Disponible" tonalite="succes" /> : <Pastille libelle="Indisponible" tonalite="neutre" />}</td>
                 <td className="text-right">
                   <Bouton variante="secondaire" compact onClick={() => setDetail(v)}>
@@ -162,8 +162,10 @@ function DetailVehicule({ voiture, onFermer, onModifier }: { voiture: any; onFer
             {[
               ['État', disponible ? 'Disponible' : 'Indisponible'],
               ['Chauffeur attitré', nomChauffeur(voiture.chauffeur) ? `${nomChauffeur(voiture.chauffeur)} · ${voiture.chauffeur.chauff_phone}` : 'Aucun'],
+              ['Propriétaire', Number(voiture.voit_proprietaire) === 2 ? 'Un particulier' : 'La compagnie'],
+              ['Part de la compagnie', Number(voiture.voit_proprietaire) === 2 ? `${partCompagnie(voiture)} · le reste au chauffeur` : 'Toute la recette'],
             ].map(([l, val], i) => (
-              <div key={l} className={`flex flex-col gap-0.5 border-separateur px-4 py-3 ${i === 0 ? 'sm:border-r' : ''}`}>
+              <div key={l} className={`flex flex-col gap-0.5 border-separateur px-4 py-3 ${i % 2 === 0 ? 'sm:border-r' : ''} ${i < 2 ? 'border-b' : ''}`}>
                 <span className="text-[12.5px] font-bold text-encre-douce">{l}</span>
                 <b className="text-[14px]">{val}</b>
               </div>
@@ -207,11 +209,17 @@ function DetailVehicule({ voiture, onFermer, onModifier }: { voiture: any; onFer
   );
 }
 
+/** Part de la compagnie sur une voiture de particulier : « 10 % par place » ou « 50 000 Ar par voyage ». */
+function partCompagnie(v: any): string {
+  if (Number(v?.voit_mode_part) === 2) return `${ariary(v.voit_montant_compagnie)} par voyage`;
+  return `${String(v?.voit_taux_compagnie ?? '').replace('.', ',')} % par place`;
+}
+
 /** Ajouter ou modifier un véhicule. */
 function FormulaireVehicule({ ouvert, voiture, voitures, onFermer }: { ouvert: boolean; voiture: any | null; voitures: any[]; onFermer: () => void }) {
   const queryClient = useQueryClient();
   const edition = !!voiture;
-  const [f, setF] = useState({ marque: '', modele: '', matricule: '', places: '16', categorie: 'classique', chauffId: '', statut: '1', proprietaire: '1', taux: '' });
+  const [f, setF] = useState({ marque: '', modele: '', matricule: '', places: '16', categorie: 'classique', chauffId: '', statut: '1', proprietaire: '1', modePart: '1', taux: '', montant: '' });
   const [erreurs, setErreurs] = useState<Record<string, string>>({});
   const [envoi, setEnvoi] = useState(false);
   const [message, setMessage] = useState<{ titre: string; texte: string; ok?: boolean } | null>(null);
@@ -224,8 +232,8 @@ function FormulaireVehicule({ ouvert, voiture, voitures, onFermer }: { ouvert: b
     setErreurs({});
     setF(
       voiture
-        ? { marque: voiture.voit_marque || '', modele: voiture.voit_modele || '', matricule: voiture.voit_matricule || '', places: String(voiture.voit_places || ''), categorie: voiture.voit_categorie || 'classique', chauffId: voiture.chauff_id ? String(voiture.chauff_id) : '', statut: Number(voiture.voit_statut) === 1 ? '1' : '2', proprietaire: Number(voiture.voit_proprietaire) === 2 ? '2' : '1', taux: voiture.voit_taux_compagnie != null ? String(voiture.voit_taux_compagnie).replace('.', ',') : '' }
-        : { marque: '', modele: '', matricule: '', places: '16', categorie: 'classique', chauffId: '', statut: '1', proprietaire: '1', taux: '' }
+        ? { marque: voiture.voit_marque || '', modele: voiture.voit_modele || '', matricule: voiture.voit_matricule || '', places: String(voiture.voit_places || ''), categorie: voiture.voit_categorie || 'classique', chauffId: voiture.chauff_id ? String(voiture.chauff_id) : '', statut: Number(voiture.voit_statut) === 1 ? '1' : '2', proprietaire: Number(voiture.voit_proprietaire) === 2 ? '2' : '1', modePart: Number(voiture.voit_mode_part) === 2 ? '2' : '1', taux: voiture.voit_taux_compagnie != null ? String(voiture.voit_taux_compagnie).replace('.', ',') : '', montant: voiture.voit_montant_compagnie != null ? String(Math.round(Number(voiture.voit_montant_compagnie))) : '' }
+        : { marque: '', modele: '', matricule: '', places: '16', categorie: 'classique', chauffId: '', statut: '1', proprietaire: '1', modePart: '1', taux: '', montant: '' }
     );
   }, [ouvert, voiture]);
 
@@ -241,10 +249,13 @@ function FormulaireVehicule({ ouvert, voiture, voitures, onFermer }: { ouvert: b
     if (!n || n < 1 || n > 70) e.places = 'Entre 1 et 70 places.';
     if (!f.chauffId) e.chauffId = 'Choisissez le chauffeur attitré.';
     const taux = Number(String(f.taux).replace(',', '.'));
-    if (f.proprietaire === '2' && (f.taux === '' || Number.isNaN(taux) || taux < 0 || taux > 100)) e.taux = 'Un pourcentage entre 0 et 100.';
+    const montant = Number(String(f.montant).replace(/\s/g, ''));
+    const particulier = f.proprietaire === '2';
+    if (particulier && f.modePart === '1' && (f.taux === '' || Number.isNaN(taux) || taux < 0 || taux > 100)) e.taux = 'Indiquez un pourcentage entre 0 et 100.';
+    if (particulier && f.modePart === '2' && (f.montant === '' || Number.isNaN(montant) || montant < 0)) e.montant = 'Indiquez le montant en ariary pris sur chaque voyage.';
     setErreurs(e);
     if (Object.keys(e).length) return;
-    const data = { voit_marque: f.marque.trim(), voit_modele: f.modele.trim(), voit_matricule: f.matricule.trim().toUpperCase(), voit_places: n, voit_statut: Number(f.statut), voit_categorie: f.categorie, chauff_id: Number(f.chauffId), voit_proprietaire: Number(f.proprietaire), voit_taux_compagnie: f.proprietaire === '2' ? taux : null };
+    const data = { voit_marque: f.marque.trim(), voit_modele: f.modele.trim(), voit_matricule: f.matricule.trim().toUpperCase(), voit_places: n, voit_statut: Number(f.statut), voit_categorie: f.categorie, chauff_id: Number(f.chauffId), voit_proprietaire: Number(f.proprietaire), voit_mode_part: particulier ? Number(f.modePart) : 1, voit_taux_compagnie: particulier && f.modePart === '1' ? taux : null, voit_montant_compagnie: particulier && f.modePart === '2' ? montant : null };
     setEnvoi(true);
     try {
       if (edition) await api.put(`/api/adminCompagnie/voiture/modification/${voiture.voit_id}`, data);
@@ -312,7 +323,7 @@ function FormulaireVehicule({ ouvert, voiture, voitures, onFermer }: { ouvert: b
           <legend className="px-1 text-[13.5px] font-extrabold">À qui appartient cette voiture ?</legend>
           {[
             ['1', 'À la compagnie', 'Toute la recette revient à la compagnie. Pas de versement.'],
-            ['2', 'À un particulier', 'La compagnie prend un pourcentage sur chaque siège vendu ; le reste revient au chauffeur.'],
+            ['2', 'À un particulier', 'La compagnie prend une part (pourcentage par place ou montant fixe par voyage) ; le reste revient à la voiture et au chauffeur.'],
           ].map(([v, titre, detail]) => (
             <label key={v} className={`flex cursor-pointer items-start gap-3 rounded-xl border-[1.5px] p-3 ${f.proprietaire === v ? 'border-ocean-800 bg-ocean-50' : 'border-champ bg-white'}`}>
               <input type="radio" name="proprietaire" value={v} checked={f.proprietaire === v} onChange={() => setF({ ...f, proprietaire: v })} className="mt-0.5 h-5 w-5 accent-ocean-800" />
@@ -324,20 +335,46 @@ function FormulaireVehicule({ ouvert, voiture, voitures, onFermer }: { ouvert: b
           ))}
           {f.proprietaire === '2' && (
             <>
-              <Champ
-                libelle="Pourcentage pris par la compagnie (%)"
-                inputMode="decimal"
-                value={f.taux}
-                erreur={erreurs.taux}
-                placeholder="Ex. : 10"
-                onChange={(e) => setF({ ...f, taux: e.target.value.replace(/[^\d.,]/g, '').slice(0, 5) })}
-                aide={edition ? 'Un nouveau pourcentage s’applique aux voyages pas encore partis.' : 'Calculé après la commission FANDRIO de 5 % sur les ventes en ligne.'}
-              />
-              {f.taux !== '' && !Number.isNaN(Number(f.taux.replace(',', '.'))) && (
-                <p className="m-0 rounded-xl bg-fond px-3 py-2.5 text-[12.5px] font-semibold text-encre-douce">
-                  Exemple, siège à 25 000 Ar vendu au guichet : compagnie {ariary(Math.round(25000 * Number(f.taux.replace(',', '.')) / 100))}, chauffeur{' '}
-                  <b className="text-encre">{ariary(25000 - Math.round(25000 * Number(f.taux.replace(',', '.')) / 100))}</b>.
-                </p>
+              <Selecteur libelle="La compagnie prend" value={f.modePart} onChange={(e) => setF({ ...f, modePart: e.target.value })}>
+                <option value="1">Un pourcentage par place vendue</option>
+                <option value="2">Un montant fixe par voyage</option>
+              </Selecteur>
+              {f.modePart === '1' ? (
+                <>
+                  <Champ
+                    libelle="Pourcentage pris par la compagnie (%)"
+                    inputMode="decimal"
+                    value={f.taux}
+                    erreur={erreurs.taux}
+                    placeholder="Ex. : 10"
+                    onChange={(e) => setF({ ...f, taux: e.target.value.replace(/[^\d.,]/g, '').slice(0, 5) })}
+                    aide={edition ? 'Un nouveau pourcentage s’applique aux voyages pas encore partis.' : 'Calculé après la commission FANDRIO de 5 % sur les ventes en ligne.'}
+                  />
+                  {f.taux !== '' && !Number.isNaN(Number(f.taux.replace(',', '.'))) && (
+                    <p className="m-0 rounded-xl bg-fond px-3 py-2.5 text-[12.5px] font-semibold text-encre-douce">
+                      Exemple, siège à 25 000 Ar vendu au guichet : compagnie {ariary(Math.round((25000 * Number(f.taux.replace(',', '.'))) / 100))}, chauffeur{' '}
+                      <b className="text-encre">{ariary(25000 - Math.round((25000 * Number(f.taux.replace(',', '.'))) / 100))}</b>.
+                    </p>
+                  )}
+                </>
+              ) : (
+                <>
+                  <Champ
+                    libelle="Montant pris par la compagnie sur chaque voyage (Ar)"
+                    inputMode="numeric"
+                    value={f.montant}
+                    erreur={erreurs.montant}
+                    placeholder="Ex. : 50000"
+                    onChange={(e) => setF({ ...f, montant: e.target.value.replace(/\D/g, '').slice(0, 9) })}
+                    aide={edition ? 'Un nouveau montant s’applique aux voyages pas encore partis.' : 'Le même montant quel que soit le nombre de places vendues.'}
+                  />
+                  {f.montant !== '' && (
+                    <p className="m-0 rounded-xl bg-fond px-3 py-2.5 text-[12.5px] font-semibold text-encre-douce">
+                      Exemple, voyage avec 10 places à 25 000 Ar vendues au guichet : compagnie {ariary(Number(f.montant))}, chauffeur{' '}
+                      <b className="text-encre">{ariary(Math.max(0, 250000 - Number(f.montant)))}</b>.
+                    </p>
+                  )}
+                </>
               )}
             </>
           )}

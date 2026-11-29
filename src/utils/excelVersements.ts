@@ -1,8 +1,10 @@
 /**
  * Export Excel (.xlsx) des versements aux chauffeurs : un voyage par ligne,
- * avec la voiture, le chauffeur et le pourcentage enregistrés au départ, et
+ * avec la voiture, le chauffeur et la part de la compagnie (pourcentage ou montant fixe), et
  * qui a réglé quoi et quand. ExcelJS est chargé à la demande.
  */
+
+import { partCompagnieVersement } from './format';
 
 const FORMAT_AR = '#,##0 "Ar"';
 const FORMAT_DATE = 'dd/mm/yyyy hh:mm';
@@ -30,7 +32,7 @@ export async function exporterVersements(versements: any[], filtres: string): Pr
     { header: 'Remplissage (%)', key: 'remplissage', width: 15 },
     { header: 'Ventes', key: 'ventes', width: 15, style: { numFmt: FORMAT_AR } },
     { header: 'Commission FANDRIO', key: 'commission', width: 19, style: { numFmt: FORMAT_AR } },
-    { header: 'Taux compagnie (%)', key: 'taux', width: 17 },
+    { header: 'Part compagnie (règle)', key: 'taux', width: 30 },
     { header: 'Part compagnie', key: 'compagnie', width: 16, style: { numFmt: FORMAT_AR } },
     { header: 'Part chauffeur', key: 'chauffeur_part', width: 16, style: { numFmt: FORMAT_AR } },
     { header: 'État', key: 'etat', width: 15 },
@@ -55,7 +57,7 @@ export async function exporterVersements(versements: any[], filtres: string): Pr
       remplissage: v.remplissage,
       ventes: v.montant_ventes,
       commission: v.commission_fandrio,
-      taux: v.taux_compagnie,
+      taux: partCompagnieVersement(v),
       compagnie: v.part_compagnie,
       chauffeur_part: v.part_chauffeur,
       etat: ETATS[v.etat] || v.etat,

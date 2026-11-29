@@ -19,7 +19,7 @@ import {
   Ticket,
   UserRound,
   Users,
-  Wallet, BarChart3, Banknote, ClipboardCheck, ArrowLeftRight } from 'lucide-react';
+  Wallet, BarChart3, Banknote, ClipboardCheck, ArrowLeftRight, ShieldCheck, Smartphone } from 'lucide-react';
 import type { Role } from '@/auth/session';
 
 /**
@@ -32,7 +32,7 @@ export interface EntreeMenu {
   libelle: string;
   icone: LucideIcon;
   etape: 0 | 2 | 3 | 4;
-  compteur?: 'suivi' | 'planning' | 'controle' | 'versements' | 'partenaires';
+  compteur?: 'suivi' | 'planning' | 'controle' | 'versements' | 'partenaires' | 'paiements' | 'collectes';
   /** Ce que l'écran contiendra (affiché tant qu'il n'est pas livré). */
   contenu?: string;
 }
@@ -47,6 +47,7 @@ export const MENU_COMPAGNIE: SectionMenu[] = [
     titre: 'Guichet',
     entrees: [
       { chemin: '/compagnie', libelle: 'Accueil', icone: Home, etape: 0 },
+      { chemin: '/compagnie/paiements-a-verifier', libelle: 'Paiements à vérifier', icone: ShieldCheck, etape: 0, compteur: 'paiements', contenu: 'Paiements mobile money envoyés par les clients : comparer la référence avec le SMS reçu, confirmer ou refuser.' },
       { chemin: '/compagnie/guichet', libelle: 'Vente au guichet', icone: Store, etape: 0, contenu: 'Choix du départ, plan des sièges, saisie des voyageurs, encaissement en espèces, ticket imprimé.' },
       { chemin: '/compagnie/caisse', libelle: 'Caisse du guichet', icone: Banknote, etape: 0, contenu: 'Espèces encaissées par vendeur, clôture du soir, écarts et bon de clôture.' },
       { chemin: '/compagnie/embarquement', libelle: 'Embarquement', icone: QrCode, etape: 0, contenu: 'Lecture des billets à la douchette ou à la caméra, saisie du numéro, liste du voyage, clôture.' },
@@ -69,9 +70,9 @@ export const MENU_COMPAGNIE: SectionMenu[] = [
     entrees: [
       { chemin: '/compagnie/chiffre-affaires', libelle: 'Chiffre d’affaires', icone: BarChart3, etape: 0, contenu: 'Ventes, commission et net sur la période choisie, par trajet, paiement et vendeur ; export Excel.' },
       { chemin: '/compagnie/versements', libelle: 'Versements', icone: ArrowLeftRight, etape: 0, compteur: 'versements', contenu: 'Part des chauffeurs des voitures de particuliers, voyage par voyage : marquer comme réglé.' },
-      { chemin: '/compagnie/portefeuille', libelle: 'Portefeuille', icone: Wallet, etape: 0, contenu: 'Commission FANDRIO à payer en ligne et historique des collectes.' },
+      { chemin: '/compagnie/portefeuille', libelle: 'Portefeuille', icone: Wallet, etape: 0, contenu: 'Commission FANDRIO : où l’envoyer, déclarer « J’ai versé » et historique des versements.' },
       { chemin: '/compagnie/factures', libelle: 'Factures', icone: Receipt, etape: 0, contenu: 'Factures des réservations.' },
-      { chemin: '/compagnie/remboursements', libelle: 'Remboursements', icone: RotateCcw, etape: 0, contenu: 'Demandes de remboursement : traiter, refuser.' },
+      { chemin: '/compagnie/remboursements', libelle: 'Remboursements', icone: RotateCcw, etape: 0, contenu: 'Billets à rembourser quand la compagnie annule un voyage : envoyer l’argent, saisir la référence.' },
       { chemin: '/compagnie/paiements', libelle: 'Modes de paiement', icone: CreditCard, etape: 0, contenu: 'Numéros MVola, Orange Money et Airtel Money de la compagnie.' },
     ],
   },
@@ -91,7 +92,7 @@ export const MENU_SYSTEME: SectionMenu[] = [
     entrees: [
       { chemin: '/systeme', libelle: 'Accueil', icone: Home, etape: 0 },
       { chemin: '/systeme/utilisateurs', libelle: 'Utilisateurs', icone: Users, etape: 0, contenu: 'Liste, détail, désactiver, réactiver, restaurer, supprimer.' },
-      { chemin: '/systeme/compagnies', libelle: 'Compagnies', icone: Building2, etape: 0, contenu: 'Liste, création avec partenaires, fiche : statut, paiement en ligne, offres VIP et Premium, commission.' },
+      { chemin: '/systeme/compagnies', libelle: 'Compagnies', icone: Building2, etape: 0, contenu: 'Liste, création, fiche : statut, offres VIP et Premium, commission.' },
       { chemin: '/systeme/provinces', libelle: 'Provinces', icone: MapPinned, etape: 0, contenu: 'Liste, ajout, modification, suppression.' },
       { chemin: '/systeme/partenaires', libelle: 'Demandes de partenariat', icone: Handshake, etape: 0, compteur: 'partenaires', contenu: 'Compagnies qui ont rempli « Devenir partenaire » sur le site : rappeler, suivre, noter.' },
     ],
@@ -100,8 +101,9 @@ export const MENU_SYSTEME: SectionMenu[] = [
     titre: 'Finances',
     entrees: [
       { chemin: '/systeme/chiffre-affaires', libelle: 'Chiffre d’affaires', icone: BarChart3, etape: 0, contenu: 'Ventes en ligne, commission FANDRIO, encaissé et reste à encaisser, par compagnie ; export Excel.' },
-      { chemin: '/systeme/collectes', libelle: 'Collectes', icone: Landmark, etape: 0, contenu: 'Collectes dues, détail, confirmer la réception, relancer, historique.' },
-      { chemin: '/systeme/controle-paiements', libelle: 'Paiements à vérifier', icone: ClipboardCheck, etape: 0, compteur: 'controle', contenu: 'Paiements tardifs et voyages annulés à rembourser, billets sans référence de paiement.' },
+      { chemin: '/systeme/collectes', libelle: 'Collectes', icone: Landmark, etape: 0, compteur: 'collectes', contenu: 'Vue globale de la commission, versements déclarés à vérifier, relances, historique.' },
+      { chemin: '/systeme/comptes-fandrio', libelle: 'Comptes FANDRIO', icone: Smartphone, etape: 0, contenu: 'Numéros mobile money où les compagnies envoient la commission.' },
+      { chemin: '/systeme/controle-paiements', libelle: 'Contrôle des paiements', icone: ClipboardCheck, etape: 0, compteur: 'controle', contenu: 'Paiements des clients pas encore vérifiés par les compagnies, remboursements à faire ou non reçus.' },
     ],
   },
 ];

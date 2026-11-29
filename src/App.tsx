@@ -27,6 +27,7 @@ const Portefeuille = lazy(() => import('@/pages/compagnie/Portefeuille'));
 const Factures = lazy(() => import('@/pages/compagnie/Factures'));
 const Remboursements = lazy(() => import('@/pages/compagnie/Remboursements'));
 const Paiements = lazy(() => import('@/pages/compagnie/Paiements'));
+const PaiementsAVerifier = lazy(() => import('@/pages/compagnie/PaiementsAVerifier'));
 const Parametres = lazy(() => import('@/pages/compagnie/Parametres'));
 const Partenaires = lazy(() => import('@/pages/compagnie/Partenaires'));
 const Equipe = lazy(() => import('@/pages/compagnie/Equipe'));
@@ -38,6 +39,7 @@ const Provinces = lazy(() => import('@/pages/systeme/Provinces'));
 const ChiffreAffairesPlateforme = lazy(() => import('@/pages/systeme/ChiffreAffaires'));
 const ControlePaiements = lazy(() => import('@/pages/systeme/ControlePaiements'));
 const Collectes = lazy(() => import('@/pages/systeme/Collectes'));
+const ComptesFandrio = lazy(() => import('@/pages/systeme/ComptesFandrio'));
 const DemandesPartenaires = lazy(() => import('@/pages/systeme/DemandesPartenaires'));
 const Notifications = lazy(() => import('@/pages/commun/Notifications'));
 const Profil = lazy(() => import('@/pages/commun/Profil'));
@@ -157,6 +159,7 @@ export default function App() {
 function RoutesCompagnie() {
   return (
     <Routes>
+      <Route path="paiements-a-verifier" element={<PaiementsAVerifier />} />
       <Route path="guichet" element={<Guichet />} />
       <Route path="caisse" element={<Caisse />} />
       <Route path="versements" element={<Versements />} />
@@ -193,6 +196,7 @@ function RoutesSysteme() {
       {/* Ancien écran « Commissions », remplacé par le chiffre d'affaires */}
       <Route path="commissions" element={<Navigate to="/systeme/chiffre-affaires" replace />} />
       <Route path="collectes" element={<Collectes />} />
+      <Route path="comptes-fandrio" element={<ComptesFandrio />} />
       <Route path="partenaires" element={<DemandesPartenaires />} />
       {enAttente(MENU_SYSTEME, '/systeme')}
       <Route path="*" element={<Introuvable />} />
