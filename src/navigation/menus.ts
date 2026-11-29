@@ -32,7 +32,7 @@ export interface EntreeMenu {
   libelle: string;
   icone: LucideIcon;
   etape: 0 | 2 | 3 | 4;
-  compteur?: 'suivi' | 'planning' | 'controle' | 'versements';
+  compteur?: 'suivi' | 'planning' | 'controle' | 'versements' | 'partenaires';
   /** Ce que l'écran contiendra (affiché tant qu'il n'est pas livré). */
   contenu?: string;
 }
@@ -93,6 +93,7 @@ export const MENU_SYSTEME: SectionMenu[] = [
       { chemin: '/systeme/utilisateurs', libelle: 'Utilisateurs', icone: Users, etape: 0, contenu: 'Liste, détail, désactiver, réactiver, restaurer, supprimer.' },
       { chemin: '/systeme/compagnies', libelle: 'Compagnies', icone: Building2, etape: 0, contenu: 'Liste, création avec partenaires, fiche : statut, paiement en ligne, offres VIP et Premium, commission.' },
       { chemin: '/systeme/provinces', libelle: 'Provinces', icone: MapPinned, etape: 0, contenu: 'Liste, ajout, modification, suppression.' },
+      { chemin: '/systeme/partenaires', libelle: 'Demandes de partenariat', icone: Handshake, etape: 0, compteur: 'partenaires', contenu: 'Compagnies qui ont rempli « Devenir partenaire » sur le site : rappeler, suivre, noter.' },
     ],
   },
   {

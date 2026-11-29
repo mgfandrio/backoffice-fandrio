@@ -38,6 +38,7 @@ const Provinces = lazy(() => import('@/pages/systeme/Provinces'));
 const ChiffreAffairesPlateforme = lazy(() => import('@/pages/systeme/ChiffreAffaires'));
 const ControlePaiements = lazy(() => import('@/pages/systeme/ControlePaiements'));
 const Collectes = lazy(() => import('@/pages/systeme/Collectes'));
+const DemandesPartenaires = lazy(() => import('@/pages/systeme/DemandesPartenaires'));
 const Notifications = lazy(() => import('@/pages/commun/Notifications'));
 const Profil = lazy(() => import('@/pages/commun/Profil'));
 
@@ -192,6 +193,7 @@ function RoutesSysteme() {
       {/* Ancien écran « Commissions », remplacé par le chiffre d'affaires */}
       <Route path="commissions" element={<Navigate to="/systeme/chiffre-affaires" replace />} />
       <Route path="collectes" element={<Collectes />} />
+      <Route path="partenaires" element={<DemandesPartenaires />} />
       {enAttente(MENU_SYSTEME, '/systeme')}
       <Route path="*" element={<Introuvable />} />
     </Routes>

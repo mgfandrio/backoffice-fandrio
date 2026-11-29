@@ -45,6 +45,17 @@ export function useCompteursCompagnie() {
 }
 
 /** Pastille du menu de l'admin système : cas de paiement à vérifier. */
+/** Demandes de partenariat pas encore traitées (site public). */
+export function useCompteurPartenaires() {
+  const { utilisateur } = useAuth();
+  return useQuery({
+    queryKey: ['systeme', 'partenaires', 'compteur'],
+    queryFn: async () => ({ total: Number((await obtenir('/api/admin/partenaires', { statut: 1 })).data?.nouvelles) || 0 }),
+    enabled: utilisateur?.role === 3,
+    refetchInterval: 5 * 60_000,
+  });
+}
+
 export function useCompteurControle() {
   const { utilisateur } = useAuth();
   return useQuery({
