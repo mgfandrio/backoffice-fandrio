@@ -602,7 +602,7 @@ export default function Embarquement() {
                       <th className="px-4 py-2.5">Siège</th>
                       <th className="px-4 py-2.5">Voyageur</th>
                       <th className="px-4 py-2.5">Billet</th>
-                      <th className="px-4 py-2.5">État</th>
+                      <th className="px-4 py-2.5">Embarquement</th>
                       <th className="px-4 py-2.5">
                         <span className="sr-only">Action</span>
                       </th>
@@ -619,7 +619,7 @@ export default function Embarquement() {
                         </td>
                         <td className="border-b border-separateur px-4 py-2.5">
                           <span className="flex flex-col items-start gap-1">
-                            <Pastille libelle={v.embarque ? 'À bord' : 'Pas encore'} tonalite={v.embarque ? 'succes' : 'neutre'} />
+                            <Pastille libelle={v.embarque ? 'À bord' : 'Pas encore à bord'} tonalite={v.embarque ? 'succes' : 'neutre'} />
                             {Number(v.reste_a_payer) > 0 && <Pastille libelle={`Reste ${ariary(v.reste_a_payer)}`} tonalite="danger" />}
                           </span>
                         </td>

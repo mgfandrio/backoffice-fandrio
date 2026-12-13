@@ -342,7 +342,7 @@ function DetailSuivi({ voyage, onFermer, onAction }: { voyage: any; onFermer: ()
         ) : (
           <Carte className="overflow-hidden">
             {v.depart_auto && <p className="m-0 border-b border-separateur px-4 py-2.5 text-[13px] font-bold text-alerte">L’embarquement n’a pas été clôturé : cette liste reprend tous les billets confirmés.</p>}
-            <Tableau colonnes={[{ titre: 'Siège' }, { titre: 'Voyageur' }, ...(v.statut_suivi === 'a_cloturer' ? [{ titre: 'État' }] : [])]}>
+            <Tableau colonnes={[{ titre: 'Siège' }, { titre: 'Voyageur' }, ...(v.statut_suivi === 'a_cloturer' ? [{ titre: 'Embarquement' }] : [])]}>
               {[...v.voyageurs]
                 .sort((a: any, b: any) => a.siege - b.siege)
                 .map((p: any, i: number) => (
@@ -351,7 +351,7 @@ function DetailSuivi({ voyage, onFermer, onAction }: { voyage: any; onFermer: ()
                     <td className="font-bold">{[p.prenom, p.nom].filter(Boolean).join(' ')}</td>
                     {v.statut_suivi === 'a_cloturer' && (
                       <td>
-                        <Pastille libelle={p.embarque ? 'À bord' : 'Pas encore'} tonalite={p.embarque ? 'succes' : 'neutre'} />
+                        <Pastille libelle={p.embarque ? 'À bord' : 'Pas encore à bord'} tonalite={p.embarque ? 'succes' : 'neutre'} />
                       </td>
                     )}
                   </tr>

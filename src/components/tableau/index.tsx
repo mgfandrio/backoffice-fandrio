@@ -6,19 +6,21 @@ import { Carte } from '@/components/ui';
 /** Briques des tableaux de bord : indicateur, panneau titré, tableau. */
 
 type Ton = 'ocean' | 'succes' | 'alerte' | 'danger' | 'neutre';
-const LISERES: Record<Ton, string> = {
-  ocean: 'bg-ocean-800',
-  succes: 'bg-succes-vif',
-  alerte: 'bg-alerte-vif',
-  danger: 'bg-danger',
-  neutre: 'bg-[#9AA9BC]',
-};
+/** Pastille de l'icône : fond teinté et liseré doux de la même couleur. */
 const PUCES: Record<Ton, string> = {
-  ocean: 'bg-ocean-50 text-ocean-800',
-  succes: 'bg-succes-fond text-succes',
-  alerte: 'bg-alerte-fond text-alerte',
-  danger: 'bg-danger-fond text-danger',
-  neutre: 'bg-neutre-fond text-neutre',
+  ocean: 'bg-ocean-50 text-ocean-800 ring-ocean-100',
+  succes: 'bg-succes-fond text-succes ring-[#CBE8D7]',
+  alerte: 'bg-alerte-fond text-alerte ring-alerte-bord',
+  danger: 'bg-danger-fond text-danger ring-danger-bord',
+  neutre: 'bg-neutre-fond text-neutre ring-ligne',
+};
+/** Grande icône en filigrane, très pâle, dans le coin de la carte. */
+const FILIGRANES: Record<Ton, string> = {
+  ocean: 'text-ocean-800',
+  succes: 'text-succes',
+  alerte: 'text-alerte',
+  danger: 'text-danger',
+  neutre: 'text-neutre',
 };
 
 /** Indicateur chiffré : icône, libellé, valeur, détail et tendance éventuelle. */
@@ -45,16 +47,26 @@ export function Kpi({
   chargement?: boolean;
 }) {
   return (
-    <Carte marine={marine} className="relative flex flex-col gap-3 overflow-hidden p-5">
-      {!marine && <span aria-hidden className={`absolute inset-x-0 top-0 h-1 ${LISERES[ton]}`} />}
-      <div className="flex items-center gap-3">
-        <span className={`flex h-10 w-10 flex-none items-center justify-center rounded-xl ${marine ? 'bg-white/10 text-white' : PUCES[ton]}`}>
-          <Icone className="h-5 w-5" aria-hidden />
+    <Carte
+      marine={marine}
+      className={`relative flex flex-col gap-3.5 overflow-hidden p-5 transition duration-200 ${
+        marine ? '' : 'shadow-[0_1px_2px_rgba(6,42,74,0.04),0_12px_28px_-18px_rgba(6,42,74,0.35)] hover:-translate-y-0.5 hover:shadow-[0_2px_4px_rgba(6,42,74,0.05),0_18px_34px_-18px_rgba(6,42,74,0.45)]'
+      }`}
+    >
+      {/* Filigrane : la même icône, en grand et très pâle */}
+      <Icone
+        aria-hidden
+        strokeWidth={1.5}
+        className={`pointer-events-none absolute -bottom-5 -right-4 h-28 w-28 ${marine ? 'text-white opacity-[0.07]' : `${FILIGRANES[ton]} opacity-[0.06]`}`}
+      />
+      <div className="relative flex items-start justify-between gap-3">
+        <span className={`pt-1 text-[12.5px] font-extrabold uppercase leading-snug tracking-[0.06em] ${marine ? 'text-[#DCE8F5]' : 'text-gris'}`}>{libelle}</span>
+        <span className={`flex h-11 w-11 flex-none items-center justify-center rounded-2xl ring-1 ${marine ? 'bg-white/10 text-white ring-white/15' : PUCES[ton]}`}>
+          <Icone className="h-[22px] w-[22px]" aria-hidden />
         </span>
-        <span className={`text-[13.5px] font-bold leading-tight ${marine ? 'text-[#DCE8F5]' : 'text-encre-douce'}`}>{libelle}</span>
       </div>
-      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <span className={`text-[28px] font-extrabold leading-none tracking-tight tabular-nums ${marine ? 'text-white' : 'text-encre'}`}>{chargement ? '…' : valeur}</span>
+      <div className="relative flex flex-wrap items-baseline gap-x-2 gap-y-1">
+        <span className={`text-[30px] font-extrabold leading-none tracking-tight tabular-nums ${marine ? 'text-white' : 'text-ocean-950'}`}>{chargement ? '…' : valeur}</span>
         {unite && !chargement && <span className={`text-sm font-bold ${marine ? 'text-[#DCE8F5]' : 'text-encre-douce'}`}>{unite}</span>}
         {tendance !== undefined && tendance !== null && !chargement && (
           <span
@@ -67,7 +79,7 @@ export function Kpi({
           </span>
         )}
       </div>
-      {detail && <div className={`text-[13px] font-semibold ${marine ? 'text-[#DCE8F5]' : 'text-encre-douce'}`}>{detail}</div>}
+      {detail && <div className={`relative text-[13px] font-semibold ${marine ? 'text-[#DCE8F5]' : 'text-encre-douce'}`}>{detail}</div>}
     </Carte>
   );
 }

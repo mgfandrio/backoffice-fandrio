@@ -289,7 +289,7 @@ export function DetailVoyage({ voyageId, apercu, onFermer, onModifier }: { voyag
               <Vide icone={Navigation} titre="Aucun voyageur pour le moment" />
             ) : (
               <Carte className="overflow-hidden">
-                <Tableau colonnes={[{ titre: 'Siège' }, { titre: 'Voyageur' }, { titre: 'Téléphone' }, { titre: 'Billet' }, { titre: 'État' }]}>
+                <Tableau colonnes={[{ titre: 'Siège' }, { titre: 'Voyageur' }, { titre: 'Téléphone' }, { titre: 'Billet' }, { titre: 'Embarquement' }]}>
                   {[...voyageurs.data.voyageurs]
                     .sort((a: any, b: any) => a.siege - b.siege)
                     .map((p: any) => (
@@ -303,7 +303,7 @@ export function DetailVoyage({ voyageId, apercu, onFermer, onModifier }: { voyag
                         </td>
                         <td>
                           <span className="flex flex-wrap gap-1">
-                            <Pastille libelle={p.embarque ? 'À bord' : 'Pas encore'} tonalite={p.embarque ? 'succes' : 'neutre'} />
+                            <Pastille libelle={p.embarque ? 'À bord' : 'Pas encore à bord'} tonalite={p.embarque ? 'succes' : 'neutre'} />
                             {Number(p.reste_a_payer) > 0 && <Pastille libelle={`Reste à payer ${ariary(p.reste_a_payer)}`} tonalite="danger" />}
                           </span>
                         </td>
