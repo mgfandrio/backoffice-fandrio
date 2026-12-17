@@ -3,7 +3,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Bus, Plus, Search } from 'lucide-react';
 import { messageErreur } from '@/api/client';
 import { obtenir } from '@/api/requetes';
-import { Bouton, Carte, Erreur, Pastille, Selecteur, Squelette, Vide } from '@/components/ui';
+import { BadgeCategorie, Bouton, Carte, CATEGORIES_VOYAGE, categorieDe, Erreur, Pastille, Selecteur, Squelette, Vide } from '@/components/ui';
 import { Barre, Tableau } from '@/components/tableau';
 import { DetailVoyage } from '@/components/voyages/DetailVoyage';
 import { FormulaireVoyage } from '@/components/voyages/FormulaireVoyage';
@@ -42,6 +42,7 @@ function bornes(p: string, du = '', au = ''): Record<string, string> {
 export default function Voyages() {
   const [statut, setStatut] = useState('1');
   const [periode, setPeriode] = useState('tout');
+  const [categorie, setCategorie] = useState('');
   const [du, setDu] = useState('');
   const [au, setAu] = useState('');
   const [recherche, setRecherche] = useState('');
@@ -51,6 +52,7 @@ export default function Voyages() {
   const params = (s: string, page: number, parPage = 30) => ({
     statut: s,
     ...bornes(periode, du, au),
+    ...(categorie ? { categorie } : {}),
     per_page: parPage,
     page,
     sort_field: 'voyage_date',
@@ -58,7 +60,7 @@ export default function Voyages() {
   });
 
   const liste = useInfiniteQuery({
-    queryKey: ['voyages', 'liste', statut, periode, du, au],
+    queryKey: ['voyages', 'liste', statut, periode, du, au, categorie],
     initialPageParam: 1,
     queryFn: async ({ pageParam }) => (await obtenir('/api/adminCompagnie/voyage/recupererListeVoyage', params(statut, pageParam))).data,
     getNextPageParam: (d: any) => (d?.pagination && d.pagination.current_page < d.pagination.last_page ? d.pagination.current_page + 1 : undefined),
@@ -66,7 +68,7 @@ export default function Voyages() {
   });
   // Nombre de voyages de chaque état sur la période (pour la liste déroulante)
   const compteurs = useQuery({
-    queryKey: ['voyages', 'compteurs', periode, du, au],
+    queryKey: ['voyages', 'compteurs', periode, du, au, categorie],
     queryFn: async () => {
       const r = await Promise.all(STATUTS.map((s) => obtenir('/api/adminCompagnie/voyage/recupererListeVoyage', params(s.v, 1, 1)).catch(() => null)));
       return Object.fromEntries(STATUTS.map((s, i) => [s.v, Number(r[i]?.data?.pagination?.total) || 0])) as Record<string, number>;
@@ -97,6 +99,14 @@ export default function Voyages() {
           <option value="mois">Ce mois</option>
           <option value="date">Une date précise</option>
           <option value="entre">Entre deux dates</option>
+        </Selecteur>
+        <Selecteur libelle="Catégorie" value={categorie} onChange={(e) => setCategorie(e.target.value)} className="min-w-[170px] flex-1">
+          <option value="">Toutes les catégories</option>
+          {CATEGORIES_VOYAGE.map((c) => (
+            <option key={c.v} value={c.v}>
+              {c.l}
+            </option>
+          ))}
         </Selecteur>
         {(periode === 'date' || periode === 'entre') && (
           <label className="flex min-w-[170px] flex-1 flex-col gap-1.5">
@@ -157,7 +167,10 @@ export default function Voyages() {
                       {jourRelatif(v.date)} · {libelleType(v.type)}
                     </span>
                   </td>
-                  <td className="font-bold">{trajetDe(v)}</td>
+                  <td>
+                    <span className="block font-bold">{trajetDe(v)}</span>
+                    <BadgeCategorie categorie={categorieDe(v)} className="mt-1" />
+                  </td>
                   <td>
                     <span className="block font-bold">{v.voiture?.matricule || '—'}</span>
                     <span className={`text-[12.5px] font-semibold ${chauffeurDe(v) ? 'text-encre-douce' : 'text-alerte'}`}>{chauffeurDe(v) || 'Aucun chauffeur'}</span>

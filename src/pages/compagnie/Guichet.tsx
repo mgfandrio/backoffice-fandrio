@@ -5,7 +5,7 @@ import { api, messageErreur } from '@/api/client';
 import { obtenir } from '@/api/requetes';
 import { useSiegesEnDirect } from '@/api/tempsReel';
 import { useAuth } from '@/auth/AuthContext';
-import { Bouton, Carte, Champ, Dialogue, Erreur, Squelette, Vide } from '@/components/ui';
+import { BadgeCategorie, Bouton, Carte, CATEGORIES_VOYAGE, Champ, categorieDe, Dialogue, Erreur, LISERE_CATEGORIE, Squelette, Vide } from '@/components/ui';
 import { GrillePlan, LegendePlan, PlanSieges, SiegePlan } from '@/components/sieges/PlanSieges';
 import { DonneesTicket, ImpressionTicket } from '@/components/ticket/Ticket';
 import { RestesAPayer } from '@/components/paiements/RestesAPayer';
@@ -47,6 +47,7 @@ export default function Guichet() {
   // Filtres posés dans l'ordre des questions du guichetier : où ? puis quand ?
   const [destination, setDestination] = useState('');
   const [date, setDate] = useState('');
+  const [categorie, setCategorie] = useState('');
   const [voyage, setVoyage] = useState<any>(null);
   const [sieges, setSieges] = useState<SiegePlan[]>([]);
   const [grille, setGrille] = useState<GrillePlan | null>(null);
@@ -97,7 +98,18 @@ export default function Guichet() {
     return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   }, [ouverts, date]);
   const pourDestination = useMemo(() => ouverts.filter((v) => !destination || v.trajet?.province_arrivee === destination), [ouverts, destination]);
-  const resultats = useMemo(() => pourDestination.filter((v) => !date || v.date === date), [pourDestination, date]);
+  // Nombre de départs par catégorie, compte tenu de la destination et de la date
+  const parCategorie = useMemo(() => {
+    const m: Record<string, number> = { classique: 0, vip: 0, premium: 0 };
+    pourDestination.forEach((v) => {
+      if (!date || v.date === date) m[categorieDe(v)] += 1;
+    });
+    return m;
+  }, [pourDestination, date]);
+  const resultats = useMemo(
+    () => pourDestination.filter((v) => (!date || v.date === date) && (!categorie || categorieDe(v) === categorie)),
+    [pourDestination, date, categorie]
+  );
   const groupes = useMemo(() => {
     const g: { date: string; items: any[] }[] = [];
     resultats.forEach((v) => {
@@ -110,6 +122,7 @@ export default function Guichet() {
   const effacerFiltres = () => {
     setDestination('');
     setDate('');
+    setCategorie('');
   };
 
   // Plan des sièges du départ choisi, suivi en direct
@@ -326,12 +339,30 @@ export default function Guichet() {
             </div>
           </div>
 
-          {(destination || date) && (
+          {/* Catégorie : Classique, VIP, Premium */}
+          <label className="flex flex-col gap-1.5">
+            <span className="text-[13px] font-extrabold text-encre">Quelle catégorie ?</span>
+            <select
+              value={categorie}
+              onChange={(e) => setCategorie(e.target.value)}
+              className="h-11 rounded-champ border-[1.5px] border-champ bg-white px-3 text-[14px] font-bold text-encre outline-none focus:border-ocean-800"
+            >
+              <option value="">Toutes les catégories ({parCategorie.classique + parCategorie.vip + parCategorie.premium})</option>
+              {CATEGORIES_VOYAGE.map((c) => (
+                <option key={c.v} value={c.v} disabled={parCategorie[c.v] === 0 && categorie !== c.v}>
+                  {c.l} ({pluriel(parCategorie[c.v], 'départ')})
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {(destination || date || categorie) && (
             <div className="flex items-center justify-between gap-2 rounded-xl bg-ocean-50 px-3 py-2 text-[13px] font-bold text-ocean-950">
               <span>
                 {pluriel(resultats.length, 'départ')}
                 {destination && ` vers ${destination}`}
                 {date && ` · ${jourRelatif(date)}`}
+                {categorie && ` · ${CATEGORIES_VOYAGE.find((c) => c.v === categorie)?.l}`}
               </span>
               <button type="button" onClick={effacerFiltres} className="font-extrabold text-ocean-800 hover:underline">
                 Effacer
@@ -369,18 +400,21 @@ export default function Guichet() {
                         type="button"
                         aria-pressed={actif}
                         onClick={() => choisirVoyage(v)}
-                        className={`flex w-full items-center gap-3 rounded-xl p-3 text-left transition-colors ${actif ? 'border-2 border-ocean-800 bg-ocean-50' : 'border border-ligne bg-white hover:border-ocean-200 hover:bg-[#F8FAFD]'}`}
+                        className={`flex w-full items-center gap-3 rounded-xl border-l-[5px] p-3 text-left transition-colors ${LISERE_CATEGORIE[categorieDe(v)]} ${actif ? 'border-y-2 border-r-2 border-y-ocean-800 border-r-ocean-800 bg-ocean-50' : 'border-y border-r border-y-ligne border-r-ligne bg-white hover:bg-[#F8FAFD]'}`}
                       >
                         <b className="w-14 flex-none text-[17px] tabular-nums">{heure(v.heure_depart)}</b>
-                        <span className="min-w-0 flex-1">
+                        <span className="flex min-w-0 flex-1 flex-col gap-1">
                           <b className="block truncate text-[14px]">
                             {v.trajet?.province_depart} → {v.trajet?.province_arrivee}
                           </b>
-                          <span className="block truncate text-[12.5px] font-semibold text-encre-douce">
+                          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                            <BadgeCategorie categorie={categorieDe(v)} />
+                            <b className={`whitespace-nowrap text-[12.5px] tabular-nums ${libresV <= 3 ? 'text-alerte' : 'text-succes'}`}>{pluriel(libresV, 'place libre', 'places libres')}</b>
+                          </span>
+                          <span className="truncate text-[12.5px] font-semibold text-encre-douce">
                             {v.voiture?.matricule} · {ariary(v.trajet?.tarif)}
                           </span>
                         </span>
-                        <b className={`whitespace-nowrap text-[13px] tabular-nums ${libresV <= 3 ? 'text-alerte' : 'text-succes'}`}>{pluriel(libresV, 'place libre', 'places libres')}</b>
                       </button>
                     );
                   })}

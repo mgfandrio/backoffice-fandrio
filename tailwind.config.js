@@ -21,6 +21,10 @@ export default {
         alerte: { DEFAULT: '#8F4F05', fond: '#FDF1E1', vif: '#E4A13A', bord: '#F2D3A6' },
         danger: { DEFAULT: '#A8201A', fond: '#FDECEA', bord: '#F3C7C3', vif: '#D93025' },
         neutre: { DEFAULT: '#4A5A70', fond: '#EEF1F5' },
+        // Catégories de voyage (mêmes couleurs que l'application et le site)
+        classique: { DEFAULT: '#0A2540', clair: '#E6ECF3' },
+        vip: { DEFAULT: '#C9A24E', fonce: '#2A1E05', clair: '#F7EDD5' },
+        premium: { DEFAULT: '#5A1428', or: '#F2C9A8', clair: '#F6E3E8' },
       },
       fontFamily: { sans: ['Manrope', 'system-ui', 'sans-serif'] },
       borderRadius: { carte: '16px', champ: '12px' },
