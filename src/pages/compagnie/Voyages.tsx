@@ -19,8 +19,14 @@ const STATUTS = [
   { v: '4', l: 'Annulés' },
 ];
 
-function bornes(p: string): Record<string, string> {
+function bornes(p: string, du = '', au = ''): Record<string, string> {
   const d = new Date();
+  // Date précise, ou entre deux dates (une seule borne remplie : à partir de / jusqu'à)
+  if (p === 'date') return du ? { date_debut: du, date_fin: du } : {};
+  if (p === 'entre') {
+    const [a, b] = du && au && du > au ? [au, du] : [du, au];
+    return { ...(a ? { date_debut: a } : {}), ...(b ? { date_fin: b } : {}) };
+  }
   if (p === 'jour') return { date_debut: dateISO(d), date_fin: dateISO(d) };
   if (p === 'semaine') {
     const lundi = new Date(d);
@@ -36,13 +42,15 @@ function bornes(p: string): Record<string, string> {
 export default function Voyages() {
   const [statut, setStatut] = useState('1');
   const [periode, setPeriode] = useState('tout');
+  const [du, setDu] = useState('');
+  const [au, setAu] = useState('');
   const [recherche, setRecherche] = useState('');
   const [detail, setDetail] = useState<any>(null);
   const [formulaire, setFormulaire] = useState<{ ouvert: boolean; id: number | null }>({ ouvert: false, id: null });
 
   const params = (s: string, page: number, parPage = 30) => ({
     statut: s,
-    ...bornes(periode),
+    ...bornes(periode, du, au),
     per_page: parPage,
     page,
     sort_field: 'voyage_date',
@@ -50,7 +58,7 @@ export default function Voyages() {
   });
 
   const liste = useInfiniteQuery({
-    queryKey: ['voyages', 'liste', statut, periode],
+    queryKey: ['voyages', 'liste', statut, periode, du, au],
     initialPageParam: 1,
     queryFn: async ({ pageParam }) => (await obtenir('/api/adminCompagnie/voyage/recupererListeVoyage', params(statut, pageParam))).data,
     getNextPageParam: (d: any) => (d?.pagination && d.pagination.current_page < d.pagination.last_page ? d.pagination.current_page + 1 : undefined),
@@ -58,7 +66,7 @@ export default function Voyages() {
   });
   // Nombre de voyages de chaque état sur la période (pour la liste déroulante)
   const compteurs = useQuery({
-    queryKey: ['voyages', 'compteurs', periode],
+    queryKey: ['voyages', 'compteurs', periode, du, au],
     queryFn: async () => {
       const r = await Promise.all(STATUTS.map((s) => obtenir('/api/adminCompagnie/voyage/recupererListeVoyage', params(s.v, 1, 1)).catch(() => null)));
       return Object.fromEntries(STATUTS.map((s, i) => [s.v, Number(r[i]?.data?.pagination?.total) || 0])) as Record<string, number>;
@@ -87,7 +95,32 @@ export default function Voyages() {
           <option value="jour">Aujourd’hui</option>
           <option value="semaine">Cette semaine</option>
           <option value="mois">Ce mois</option>
+          <option value="date">Une date précise</option>
+          <option value="entre">Entre deux dates</option>
         </Selecteur>
+        {(periode === 'date' || periode === 'entre') && (
+          <label className="flex min-w-[170px] flex-1 flex-col gap-1.5">
+            <span className="text-[12.5px] font-bold text-encre-douce">{periode === 'date' ? 'Date' : 'Du'}</span>
+            <input
+              type="date"
+              value={du}
+              onChange={(e) => setDu(e.target.value)}
+              className="h-11 rounded-champ border-[1.5px] border-champ bg-white px-3 text-[14px] font-bold text-encre outline-none focus:border-ocean-800"
+            />
+          </label>
+        )}
+        {periode === 'entre' && (
+          <label className="flex min-w-[170px] flex-1 flex-col gap-1.5">
+            <span className="text-[12.5px] font-bold text-encre-douce">Au</span>
+            <input
+              type="date"
+              value={au}
+              min={du || undefined}
+              onChange={(e) => setAu(e.target.value)}
+              className="h-11 rounded-champ border-[1.5px] border-champ bg-white px-3 text-[14px] font-bold text-encre outline-none focus:border-ocean-800"
+            />
+          </label>
+        )}
         <label className="flex min-w-[240px] flex-[2] flex-col gap-1.5">
           <span className="text-[12.5px] font-bold text-encre-douce">Recherche</span>
           <span className="flex h-11 items-center gap-2 rounded-champ border-[1.5px] border-champ bg-white px-3 focus-within:border-ocean-800">

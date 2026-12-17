@@ -31,23 +31,6 @@ function jourDe(v: any): Jour {
 }
 
 /** Bouton de filtre (destination, date) avec le nombre de départs. */
-function Puce({ libelle, nombre, actif, onClick }: { libelle: string; nombre: number; actif: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={actif}
-      onClick={onClick}
-      disabled={!actif && nombre === 0}
-      className={`inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13.5px] font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
-        actif ? 'bg-ocean-800 text-white' : 'border-[1.5px] border-champ bg-white text-encre hover:border-ocean-800'
-      }`}
-    >
-      {libelle}
-      <span className={`tabular-nums ${actif ? 'text-white/80' : 'text-encre-douce'}`}>{nombre}</span>
-    </button>
-  );
-}
-
 /** Étape numérotée. */
 function TitreEtape({ n, titre, droite }: { n: number; titre: string; droite?: ReactNode }) {
   return (
@@ -104,9 +87,6 @@ export default function Guichet() {
   );
   // Les deux filtres fonctionnent ensemble ou séparément ; chaque compteur tient compte de l'autre filtre
   const auj = dateISO();
-  const demainD = new Date();
-  demainD.setDate(demainD.getDate() + 1);
-  const demain = dateISO(demainD);
   const destinations = useMemo(() => {
     const m = new Map<string, number>();
     ouverts.forEach((v) => {
@@ -117,12 +97,6 @@ export default function Guichet() {
     return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   }, [ouverts, date]);
   const pourDestination = useMemo(() => ouverts.filter((v) => !destination || v.trajet?.province_arrivee === destination), [ouverts, destination]);
-  const dates = useMemo(() => {
-    const m = new Map<string, number>();
-    pourDestination.forEach((v) => m.set(v.date, (m.get(v.date) || 0) + 1));
-    return m;
-  }, [pourDestination]);
-  const autresDates = [...dates.keys()].filter((d) => d !== auj && d !== demain).sort();
   const resultats = useMemo(() => pourDestination.filter((v) => !date || v.date === date), [pourDestination, date]);
   const groupes = useMemo(() => {
     const g: { date: string; items: any[] }[] = [];
@@ -328,27 +302,27 @@ export default function Guichet() {
             </select>
           </label>
 
-          {/* Quel jour ? */}
-          <div className="flex flex-col gap-2">
-            <span className="text-[13px] font-extrabold text-encre">Quel jour ?</span>
-            <div role="group" aria-label="Date du départ" className="flex flex-wrap items-center gap-1.5">
-              <Puce actif={!date} onClick={() => setDate('')} libelle="Toutes" nombre={pourDestination.length} />
-              <Puce actif={date === auj} onClick={() => setDate(date === auj ? '' : auj)} libelle="Aujourd’hui" nombre={dates.get(auj) || 0} />
-              <Puce actif={date === demain} onClick={() => setDate(date === demain ? '' : demain)} libelle="Demain" nombre={dates.get(demain) || 0} />
-              {autresDates.map((d) => (
-                <Puce key={d} actif={date === d} onClick={() => setDate(date === d ? '' : d)} libelle={jourRelatif(d)} nombre={dates.get(d) || 0} />
-              ))}
-              <label className="inline-flex h-9 items-center gap-1.5 rounded-full border-[1.5px] border-champ bg-white pl-3 pr-1 text-[13px] font-bold text-encre-douce">
-                Autre date
-                <input
-                  type="date"
-                  min={auj}
-                  value={date && date !== auj && date !== demain && !autresDates.includes(date) ? date : ''}
-                  onChange={(e) => setDate(e.target.value)}
-                  aria-label="Choisir une autre date"
-                  className="h-7 rounded-full border-0 bg-transparent px-1 text-[13px] font-bold text-encre outline-none"
-                />
-              </label>
+          {/* Quel jour ? Un seul champ date (vide = toutes les dates) */}
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="guichet-date" className="text-[13px] font-extrabold text-encre">Quel jour ?</label>
+            <div className="flex items-center gap-2">
+              <input
+                id="guichet-date"
+                type="date"
+                min={auj}
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className="h-11 min-w-0 flex-1 rounded-champ border-[1.5px] border-champ bg-white px-3 text-[14px] font-bold text-encre outline-none focus:border-ocean-800"
+              />
+              {date && (
+                <button
+                  type="button"
+                  onClick={() => setDate('')}
+                  className="h-11 rounded-champ border-[1.5px] border-champ bg-white px-3 text-[13px] font-extrabold text-ocean-800 hover:bg-ocean-50"
+                >
+                  Toutes les dates
+                </button>
+              )}
             </div>
           </div>
 
