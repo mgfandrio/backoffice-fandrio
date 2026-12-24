@@ -6,7 +6,8 @@ import { session } from '@/auth/session';
 import { Bouton, Carte, Champ, Dialogue } from '@/components/ui';
 import { initiales } from '@/utils/format';
 
-import { saisirTelephone } from '../../utils/telephone';
+import { MESSAGE_TELEPHONE, saisirTelephone, telephoneValide } from '../../utils/telephone';
+import { emailValide, MESSAGE_EMAIL, nomValide, saisirNom } from '@/utils/saisie';
 /** Mon profil : identité, photo, mot de passe (mêmes routes que l'app mobile). */
 export default function Profil() {
   const { utilisateur } = useAuth();
@@ -34,9 +35,12 @@ export default function Profil() {
     e.preventDefault();
     const err: Record<string, string> = {};
     if (!form.nom.trim()) err.nom = 'Indiquez votre nom.';
+    else if (!nomValide(form.nom)) err.nom = 'Le nom doit contenir au moins 2 lettres.';
     if (!form.prenom.trim()) err.prenom = 'Indiquez votre prénom.';
-    if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) err.email = 'Adresse e-mail invalide.';
+    else if (!nomValide(form.prenom)) err.prenom = 'Le prénom doit contenir au moins 2 lettres.';
+    if (!emailValide(form.email)) err.email = form.email.trim() ? MESSAGE_EMAIL : 'Indiquez votre adresse e-mail.';
     if (!form.telephone.trim()) err.telephone = 'Indiquez votre téléphone.';
+    else if (!telephoneValide(form.telephone)) err.telephone = MESSAGE_TELEPHONE;
     setErreursInfos(err);
     if (Object.keys(err).length) return;
     setEnvoiInfos(true);
@@ -50,8 +54,11 @@ export default function Profil() {
       session.majUtilisateur({ nom: form.nom.trim(), prenom: form.prenom.trim(), email: form.email.trim(), telephone: form.telephone.trim(), ...(r.data?.utilisateur?.photo !== undefined ? { photo: r.data.utilisateur.photo } : {}) });
       setMessage({ titre: 'Profil enregistré', texte: 'Vos informations sont à jour.' });
     } catch (e) {
-      setErreursInfos(champsErreurs(e));
-      if (!(e instanceof ErreurApi && e.erreurs)) setMessage({ titre: 'Profil non enregistré', texte: messageErreur(e) });
+      // Seules les clés connues du formulaire sont affichées sous un champ ; sinon, message général
+      const c = champsErreurs(e);
+      const connus = Object.fromEntries(Object.entries(c).filter(([k]) => ['nom', 'prenom', 'email', 'telephone'].includes(k)));
+      setErreursInfos(connus);
+      if (!Object.keys(connus).length) setMessage({ titre: 'Profil non enregistré', texte: messageErreur(e) });
     } finally {
       setEnvoiInfos(false);
     }
@@ -76,7 +83,11 @@ export default function Profil() {
       setMessage({ titre: 'Mot de passe modifié', texte: 'Utilisez le nouveau mot de passe à votre prochaine connexion, sur le web comme sur mobile.' });
     } catch (e) {
       const c = champsErreurs(e);
-      setErreursMdp({ ancien: c.ancien_mot_de_passe || (!Object.keys(c).length ? messageErreur(e) : ''), nouveau: c.nouveau_mot_de_passe || '' });
+      const ancien = c.ancien_mot_de_passe || '';
+      const nouveau = c.nouveau_mot_de_passe || '';
+      const confirmation = c.nouveau_mot_de_passe_confirmation || '';
+      setErreursMdp({ ancien, nouveau, confirmation });
+      if (!ancien && !nouveau && !confirmation) setMessage({ titre: 'Mot de passe non modifié', texte: messageErreur(e) });
     } finally {
       setEnvoiMdp(false);
     }
@@ -94,6 +105,7 @@ export default function Profil() {
       donnees.append('photo', f);
       const r = await api.post('/api/profil/photo', donnees);
       session.majUtilisateur({ photo: r.data?.data?.photo_url || null });
+      setMessage({ titre: 'Photo modifiée', texte: 'Votre nouvelle photo est enregistrée.' });
     } catch (err) {
       setMessage({ titre: 'Photo non modifiée', texte: messageErreur(err) });
     } finally {
@@ -149,9 +161,9 @@ export default function Profil() {
         <form onSubmit={enregistrerInfos} noValidate className="flex flex-col gap-4">
           <h2 className="m-0 text-base font-extrabold">Informations personnelles</h2>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Champ libelle="Prénom" value={form.prenom} erreur={erreursInfos.prenom} onChange={(e) => setForm({ ...form, prenom: e.target.value })} autoComplete="given-name" />
-            <Champ libelle="Nom" value={form.nom} erreur={erreursInfos.nom} onChange={(e) => setForm({ ...form, nom: e.target.value })} autoComplete="family-name" />
-            <Champ libelle="E-mail de connexion" type="email" value={form.email} erreur={erreursInfos.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="email" />
+            <Champ libelle="Prénom" value={form.prenom} erreur={erreursInfos.prenom} maxLength={60} onChange={(e) => setForm({ ...form, prenom: saisirNom(e.target.value) })} autoComplete="given-name" />
+            <Champ libelle="Nom" value={form.nom} erreur={erreursInfos.nom} maxLength={60} onChange={(e) => setForm({ ...form, nom: saisirNom(e.target.value) })} autoComplete="family-name" />
+            <Champ libelle="E-mail de connexion" type="email" value={form.email} erreur={erreursInfos.email} maxLength={150} onChange={(e) => setForm({ ...form, email: e.target.value.replace(/\s/g, '') })} autoComplete="email" />
             <Champ libelle="Téléphone" type="tel" value={form.telephone} erreur={erreursInfos.telephone} inputMode="numeric" maxLength={10} onChange={(e) => setForm({ ...form, telephone: saisirTelephone(e.target.value) })} autoComplete="tel" />
           </div>
           <div>

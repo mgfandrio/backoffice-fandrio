@@ -1,4 +1,5 @@
 import { ReactNode, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Bouton } from './Bouton';
 
 interface Props {
@@ -16,6 +17,8 @@ interface Props {
 /**
  * Fenêtre de confirmation (élément <dialog> natif : clavier, Échap et focus
  * gérés par le navigateur). Sans `onConfirmer`, un seul bouton « OK ».
+ * Rendue à la racine de la page (portail) : jamais enfermée dans un tiroir qui se
+ * ferme, sinon elle resterait ouverte mais invisible et bloquerait toute la page.
  */
 export function Dialogue({ ouvert, titre, children, confirmer = 'Confirmer', annuler = 'Annuler', danger, chargement, onConfirmer, onFermer }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -27,11 +30,15 @@ export function Dialogue({ ouvert, titre, children, confirmer = 'Confirmer', ann
     if (!ouvert && d.open) d.close();
   }, [ouvert]);
 
-  return (
+  return createPortal(
     <dialog
       ref={ref}
-      onClose={onFermer}
+      // React fait remonter « close »/« cancel » d'une fenêtre à ses parents : on ne réagit qu'aux siens
+      onClose={(e) => {
+        if (e.target === e.currentTarget) onFermer();
+      }}
       onCancel={(e) => {
+        if (e.target !== e.currentTarget) return;
         e.preventDefault();
         if (!chargement) onFermer();
       }}
@@ -57,6 +64,7 @@ export function Dialogue({ ouvert, titre, children, confirmer = 'Confirmer', ann
           )}
         </div>
       </div>
-    </dialog>
+    </dialog>,
+    document.body
   );
 }

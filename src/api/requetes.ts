@@ -16,10 +16,12 @@ export function useNonLues() {
     queryFn: async () => {
       const r = await obtenir('/api/notifications/unread-count');
       const d = r?.data && typeof r.data === 'object' ? r.data : r;
-      return { count: Number(d?.count) || 0, urgentes: Number(d?.urgentes) || 0 };
+      return { count: Number(d?.count) || 0, urgentes: Number(d?.urgentes) || 0, canal: (d?.canal as string | undefined) || null };
     },
     enabled: !!utilisateur,
-    refetchInterval: 60_000,
+    // Le temps réel prévient aussitôt ; cette relecture rattrape un signal manqué
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: true,
   });
 }
 

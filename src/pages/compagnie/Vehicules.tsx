@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bus, LayoutGrid, Pencil, Plus, Power, Search } from 'lucide-react';
-import { api, messageErreur } from '@/api/client';
+import { api, champsErreurs, messageErreur } from '@/api/client';
+import { erreursParChamp, saisirDecimal } from '@/utils/saisie';
 import { obtenir } from '@/api/requetes';
 import { Bouton, Carte, Champ, Dialogue, Erreur, Pastille, Selecteur, Squelette, Tiroir, Vide } from '@/components/ui';
 import { Tableau } from '@/components/tableau';
@@ -245,8 +246,9 @@ function FormulaireVehicule({ ouvert, voiture, voitures, onFermer }: { ouvert: b
     if (!f.marque.trim()) e.marque = 'Indiquez la marque.';
     if (!f.modele.trim()) e.modele = 'Indiquez le modèle.';
     if (!f.matricule.trim()) e.matricule = 'Indiquez l’immatriculation.';
+    else if (f.matricule.replace(/[\s-]/g, '').length < 4) e.matricule = 'Immatriculation trop courte. Exemple : 1234 TBA.';
     const n = Number(f.places);
-    if (!n || n < 1 || n > 70) e.places = 'Entre 1 et 70 places.';
+    if (!n || n < 1 || n > 70) e.places = 'Le nombre de places doit être entre 1 et 70.';
     if (!f.chauffId) e.chauffId = 'Choisissez le chauffeur attitré.';
     const taux = Number(String(f.taux).replace(',', '.'));
     const montant = Number(String(f.montant).replace(/\s/g, ''));
@@ -263,7 +265,9 @@ function FormulaireVehicule({ ouvert, voiture, voitures, onFermer }: { ouvert: b
       queryClient.invalidateQueries({ queryKey: ['voitures'] });
       setMessage({ titre: edition ? 'Véhicule modifié' : 'Véhicule ajouté', texte: edition ? 'Les modifications sont enregistrées.' : 'Un plan de sièges standard a été créé pour ce véhicule. Vous pouvez l’ajuster depuis sa fiche.', ok: true });
     } catch (err) {
-      setMessage({ titre: edition ? 'Modification impossible' : 'Ajout impossible', texte: messageErreur(err) });
+      const parChamp = erreursParChamp(champsErreurs(err), { voit_marque: 'marque', voit_modele: 'modele', voit_matricule: 'matricule', voit_places: 'places', chauff_id: 'chauffId', voit_taux_compagnie: 'taux', voit_montant_compagnie: 'montant' });
+      if (Object.keys(parChamp).length) setErreurs(parChamp);
+      setMessage({ titre: edition ? 'Modification impossible' : 'Ajout impossible', texte: Object.keys(parChamp).length ? 'Corrigez le champ indiqué en rouge, puis réessayez.' : messageErreur(err) });
     } finally {
       setEnvoi(false);
     }
@@ -288,9 +292,9 @@ function FormulaireVehicule({ ouvert, voiture, voitures, onFermer }: { ouvert: b
     >
       <div className="flex flex-col gap-3">
         <div className="grid gap-3 sm:grid-cols-2">
-          <Champ libelle="Marque" value={f.marque} erreur={erreurs.marque} placeholder="Mercedes" onChange={(e) => setF({ ...f, marque: e.target.value })} />
-          <Champ libelle="Modèle" value={f.modele} erreur={erreurs.modele} placeholder="Sprinter" onChange={(e) => setF({ ...f, modele: e.target.value })} />
-          <Champ libelle="Immatriculation" value={f.matricule} erreur={erreurs.matricule} placeholder="1234 TBA" onChange={(e) => setF({ ...f, matricule: e.target.value.toUpperCase() })} />
+          <Champ libelle="Marque" value={f.marque} maxLength={50} erreur={erreurs.marque} placeholder="Mercedes" onChange={(e) => setF({ ...f, marque: e.target.value })} />
+          <Champ libelle="Modèle" value={f.modele} maxLength={50} erreur={erreurs.modele} placeholder="Sprinter" onChange={(e) => setF({ ...f, modele: e.target.value })} />
+          <Champ libelle="Immatriculation" value={f.matricule} maxLength={10} erreur={erreurs.matricule} placeholder="1234 TBA" onChange={(e) => setF({ ...f, matricule: e.target.value.toUpperCase().replace(/[^A-Z0-9 -]/g, '').slice(0, 10) })} />
           <Champ libelle="Nombre de places" inputMode="numeric" value={f.places} erreur={erreurs.places} onChange={(e) => setF({ ...f, places: e.target.value.replace(/\D/g, '').slice(0, 2) })} aide={edition ? 'Pour changer la disposition, utilisez « Modifier le plan ».' : undefined} />
           <Selecteur libelle="Catégorie" value={f.categorie} onChange={(e) => setF({ ...f, categorie: e.target.value })} aide="VIP et Premium : à faire activer par l’administrateur FANDRIO.">
             <option value="classique">Classique</option>
@@ -347,7 +351,7 @@ function FormulaireVehicule({ ouvert, voiture, voitures, onFermer }: { ouvert: b
                     value={f.taux}
                     erreur={erreurs.taux}
                     placeholder="Ex. : 10"
-                    onChange={(e) => setF({ ...f, taux: e.target.value.replace(/[^\d.,]/g, '').slice(0, 5) })}
+                    onChange={(e) => setF({ ...f, taux: saisirDecimal(e.target.value).slice(0, 5) })}
                     aide={edition ? 'Un nouveau pourcentage s’applique aux voyages pas encore partis.' : 'Calculé après la commission FANDRIO de 5 % sur les ventes en ligne.'}
                   />
                   {f.taux !== '' && !Number.isNaN(Number(f.taux.replace(',', '.'))) && (

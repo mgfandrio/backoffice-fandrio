@@ -57,6 +57,8 @@ export default function Remboursements() {
     try {
       const r = await api.post(`/api/adminCompagnie/remboursements/${choisi.res_id}/marquer-traite`, { reference: reference.trim(), ...(note.trim() ? { note: note.trim() } : {}) });
       queryClient.invalidateQueries({ queryKey: ['remboursements'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['compagnie', 'paiements-directs'] });
       setMessage({ titre: 'Remboursement enregistré', texte: r.data?.message || 'Le client va confirmer qu’il l’a bien reçu.' });
       setChoisi(null);
     } catch (e) {
@@ -192,6 +194,11 @@ export default function Remboursements() {
                 ? `Billet vendu au guichet : rendez ${ariary(choisi.montant)} en espèces au client.`
                 : `À envoyer à ${choisi.client?.nom || 'le client'}${choisi.paiement?.type ? ` par ${choisi.paiement.type}` : ''}${choisi.client?.telephone ? ` au ${choisi.client.telephone}` : ''}. Le client devra confirmer qu’il l’a bien reçu.`}
             </span>
+            {Number(choisi.commission_fandrio_rendue) > 0 && (
+              <span className="rounded-champ bg-succes-fond px-3 py-2 text-[13px] font-bold text-succes">
+                Payé en direct : dès que vous enregistrez ce remboursement, FANDRIO vous rend sa commission de {ariary(choisi.commission_fandrio_rendue)}.
+              </span>
+            )}
             <Champ libelle="Référence du transfert" value={reference} onChange={(e) => setReference(e.target.value)} placeholder="Ex. MP241118.1234.A56789" autoFocus />
             <Champ libelle="Note (facultatif)" value={note} onChange={(e) => setNote(e.target.value)} />
           </div>

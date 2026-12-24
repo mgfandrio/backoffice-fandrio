@@ -1,9 +1,12 @@
 import { ReactNode, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
 /**
  * Panneau latéral (détail d'un élément sans quitter la liste). Fermeture : croix,
  * clic à côté ou touche Échap. Élément <dialog> natif : focus et clavier gérés.
+ * Rendu à la racine de la page (portail) : les fenêtres qu'il contient restent visibles
+ * quand il se ferme (sinon la page reste bloquée derrière une fenêtre invisible).
  */
 export function Tiroir({ ouvert, titre, sousTitre, onFermer, children, pied }: { ouvert: boolean; titre: string; sousTitre?: string; onFermer: () => void; children: ReactNode; pied?: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -15,10 +18,13 @@ export function Tiroir({ ouvert, titre, sousTitre, onFermer, children, pied }: {
     if (!ouvert && d.open) d.close();
   }, [ouvert]);
 
-  return (
+  return createPortal(
     <dialog
       ref={ref}
-      onClose={onFermer}
+      // Une fenêtre ouverte depuis le tiroir ne doit pas le fermer en se fermant
+      onClose={(e) => {
+        if (e.target === e.currentTarget) onFermer();
+      }}
       onClick={(e) => {
         if (e.target === ref.current) onFermer();
       }}
@@ -37,6 +43,7 @@ export function Tiroir({ ouvert, titre, sousTitre, onFermer, children, pied }: {
         <div className="min-h-0 flex-1 overflow-y-auto p-5">{children}</div>
         {pied && <div className="flex flex-wrap gap-2 border-t border-ligne bg-white px-5 py-3">{pied}</div>}
       </div>
-    </dialog>
+    </dialog>,
+    document.body
   );
 }

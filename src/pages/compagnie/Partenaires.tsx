@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Handshake, Info, Plus, Search } from 'lucide-react';
 import { api, messageErreur } from '@/api/client';
 import { obtenir } from '@/api/requetes';
-import { Bouton, Carte, Dialogue, Erreur, Pastille, Squelette, Vide } from '@/components/ui';
+import { avis, Bouton, Carte, Dialogue, Erreur, Pastille, Squelette, Vide } from '@/components/ui';
 import { Tableau } from '@/components/tableau';
 import { initiales, pluriel } from '@/utils/format';
 
@@ -51,6 +51,7 @@ export default function Partenaires() {
     try {
       await api.delete(`/api/adminCompagnie/partenaires/${retrait.id}`);
       queryClient.invalidateQueries({ queryKey: ['partenaires'] });
+      avis(`${retrait.nom} n’est plus votre partenaire.`);
     } catch (e) {
       setMessage({ titre: 'Partenaire non retiré', texte: messageErreur(e) });
     } finally {

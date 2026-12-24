@@ -8,3 +8,4 @@ export { Dialogue } from './Dialogue';
 export { Selecteur } from './Selecteur';
 export { Tiroir } from './Tiroir';
 export { BadgeCategorie, CATEGORIES_VOYAGE, LISERE_CATEGORIE, categorieDe } from './BadgeCategorie';
+export { avis, ZoneAvis } from './Avis';

@@ -64,7 +64,8 @@ export default function PaiementsDirects() {
         <Info className="mt-0.5 h-5 w-5 flex-none" aria-hidden />
         <p className="m-0 text-[14px] font-semibold leading-relaxed">
           Avec le paiement direct, le client paie dans l’application sans envoyer de référence. FANDRIO reçoit l’argent, garde sa commission et vous envoie aussitôt le reste sur
-          votre numéro du même opérateur. Le billet est confirmé tout seul : vous n’avez rien à vérifier, et plus de commission à verser pour ces billets.
+          votre numéro du même opérateur. Le billet est confirmé tout seul : vous n’avez rien à vérifier, et plus de commission à verser pour ces billets. Si vous
+          annulez un voyage, remboursez vos clients en entier dans « Remboursements » : FANDRIO vous rend alors sa commission.
         </p>
       </div>
 
@@ -125,7 +126,7 @@ export default function PaiementsDirects() {
       {(actifs.length > 0 || ventes.length > 0) && (
         <section className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]">
           <Kpi marine icone={Banknote} libelle="Payé par vos clients" valeur={ariary(t?.encaisse, false)} unite="Ar" chargement={q.isLoading} />
-          <Kpi icone={Coins} libelle="Commission FANDRIO" valeur={ariary(t?.commission, false)} unite="Ar" detail="Déjà déduite" chargement={q.isLoading} />
+          <Kpi icone={Coins} libelle="Commission FANDRIO" valeur={ariary(t?.commission, false)} unite="Ar" detail={t?.commission_rendue > 0 ? `Déjà déduite · ${ariary(t.commission_rendue)} rendus (voyages annulés)` : 'Déjà déduite'} chargement={q.isLoading} />
           <Kpi icone={ArrowDownLeft} ton="succes" libelle="Reçu sur vos numéros" valeur={ariary(t?.recu, false)} unite="Ar" chargement={q.isLoading} />
           <Kpi icone={Hourglass} ton={t?.en_cours > 0 ? 'alerte' : 'neutre'} libelle="En cours d’envoi" valeur={ariary(t?.en_cours, false)} unite="Ar" chargement={q.isLoading} />
         </section>
@@ -159,7 +160,14 @@ export default function PaiementsDirects() {
                     <b className="block">{ariary(v.montant)}</b>
                     {Number(v.part_payee) === 50 && <span className="text-[12px] font-semibold text-encre-douce">moitié, reste au guichet</span>}
                   </td>
-                  <td className="whitespace-nowrap text-right font-semibold tabular-nums text-encre-douce">− {ariary(v.commission)}</td>
+                  <td className="whitespace-nowrap text-right font-semibold tabular-nums text-encre-douce">
+                    <span className={v.commission_rendue ? 'line-through' : ''}>− {ariary(v.commission)}</span>
+                    {v.commission_rendue && (
+                      <span className="mt-1 block text-[12px] font-bold text-succes">
+                        {v.commission_rendue.statut === 'envoye' ? 'Rendue (voyage annulé)' : 'Sera rendue (voyage annulé)'}
+                      </span>
+                    )}
+                  </td>
                   <td className="whitespace-nowrap text-right font-extrabold tabular-nums">{ariary(v.montant_compagnie)}</td>
                   <td>
                     {e ? <Pastille libelle={e.libelle} tonalite={e.ton} /> : <span className="text-encre-douce">—</span>}

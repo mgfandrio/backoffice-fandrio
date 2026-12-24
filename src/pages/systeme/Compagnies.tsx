@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Building2, Pencil, Plus, Power, Search } from 'lucide-react';
 import { api, messageErreur } from '@/api/client';
 import { obtenir } from '@/api/requetes';
-import { Bouton, Carte, Dialogue, Erreur, Pastille, Selecteur, Squelette, Tiroir, Vide } from '@/components/ui';
+import { avis, Bouton, Carte, Dialogue, Erreur, Pastille, Selecteur, Squelette, Tiroir, Vide } from '@/components/ui';
 import { Kpi, Tableau } from '@/components/tableau';
 import { FormulaireCompagnie } from '@/components/systeme/FormulaireCompagnie';
 import { MotDePasseProvisoire } from '@/components/systeme/MotDePasseProvisoire';
@@ -139,6 +139,8 @@ function Option({ titre, detail, actif, onChange, desactive }: { titre: string; 
 function FicheCompagnie({ compagnieId, suspendu, onFermer, onModifier }: { compagnieId: number | null; suspendu: boolean; onFermer: () => void; onModifier: (id: number) => void }) {
   const queryClient = useQueryClient();
   const [occupe, setOccupe] = useState(false);
+  // Interrupteurs : la nouvelle position s'affiche tout de suite, sans attendre la relecture
+  const [optimiste, setOptimiste] = useState<Record<string, boolean>>({});
   const [confirmerStatut, setConfirmerStatut] = useState(false);
   const [collecte, setCollecte] = useState<number | null>(null);
   const [message, setMessage] = useState<{ titre: string; texte: string } | null>(null);
@@ -157,6 +159,24 @@ function FicheCompagnie({ compagnieId, suspendu, onFermer, onModifier }: { compa
       if (succes) setMessage({ titre: 'C’est fait', texte: succes });
     } catch (e) {
       setMessage({ titre: 'Action impossible', texte: messageErreur(e) });
+    } finally {
+      setOccupe(false);
+    }
+  };
+
+  useEffect(() => setOptimiste({}), [c]);
+
+  /** Bascule une option : affichage immédiat, petit message, retour en arrière si l'API refuse. */
+  const basculer = async (cle: string, valeur: boolean, appel: () => Promise<any>, libelle: (v: boolean) => string) => {
+    setOptimiste((o) => ({ ...o, [cle]: valeur }));
+    setOccupe(true);
+    try {
+      await appel();
+      await queryClient.invalidateQueries({ queryKey: ['systeme'] });
+      avis(libelle(valeur));
+    } catch (err) {
+      setOptimiste((o) => { const n = { ...o }; delete n[cle]; return n; });
+      avis(messageErreur(err, 'Le changement n’a pas été enregistré. Réessayez.'), 'erreur');
     } finally {
       setOccupe(false);
     }
@@ -251,9 +271,9 @@ function FicheCompagnie({ compagnieId, suspendu, onFermer, onModifier }: { compa
 
           <h3 className="m-0 text-[15px] font-extrabold">Options</h3>
           <Carte className="overflow-hidden p-0">
-            <Option titre="Offres VIP" detail="Véhicules et trajets VIP" actif={!!c.mode_vip} onChange={(v) => agir(() => api.patch(`/api/admin/compagnies/${c.id}/modes`, { mode_vip: v }))} desactive={occupe} />
-            <Option titre="Offres Premium" detail="Véhicules et trajets Premium" actif={!!c.mode_premium} onChange={(v) => agir(() => api.patch(`/api/admin/compagnies/${c.id}/modes`, { mode_premium: v }))} desactive={occupe} />
-            <Option titre="Commission active" detail="Prélever la commission FANDRIO sur les ventes en ligne" actif={c.commission_active !== false} onChange={(v) => agir(() => api.patch(`/api/admin/commissions/compagnies/${c.id}/toggle`, { actif: v }))} desactive={occupe} />
+            <Option titre="Offres VIP" detail="Véhicules et trajets VIP" actif={optimiste.mode_vip ?? !!c.mode_vip} onChange={(v) => basculer('mode_vip', v, () => api.patch(`/api/admin/compagnies/${c.id}/modes`, { mode_vip: v }), (on) => (on ? 'Offres VIP activées pour cette compagnie.' : 'Offres VIP désactivées pour cette compagnie.'))} desactive={occupe} />
+            <Option titre="Offres Premium" detail="Véhicules et trajets Premium" actif={optimiste.mode_premium ?? !!c.mode_premium} onChange={(v) => basculer('mode_premium', v, () => api.patch(`/api/admin/compagnies/${c.id}/modes`, { mode_premium: v }), (on) => (on ? 'Offres Premium activées pour cette compagnie.' : 'Offres Premium désactivées pour cette compagnie.'))} desactive={occupe} />
+            <Option titre="Commission active" detail="Prélever la commission FANDRIO sur les ventes en ligne" actif={optimiste.commission ?? c.commission_active !== false} onChange={(v) => basculer('commission', v, () => api.patch(`/api/admin/commissions/compagnies/${c.id}/toggle`, { actif: v }), (on) => (on ? 'Commission FANDRIO activée : elle sera prélevée sur les ventes en ligne.' : 'Commission FANDRIO désactivée pour cette compagnie.'))} desactive={occupe} />
             <div className="flex flex-wrap items-center gap-3 px-4 py-3">
               <span className="min-w-[200px] flex-1">
                 <b className="block text-[14px]">Versement de la commission</b>

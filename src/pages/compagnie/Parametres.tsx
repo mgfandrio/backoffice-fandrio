@@ -1,13 +1,14 @@
 import { ChangeEvent, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Camera, Check, Trash2 } from 'lucide-react';
-import { api, messageErreur } from '@/api/client';
+import { api, champsErreurs, messageErreur } from '@/api/client';
 import { obtenir } from '@/api/requetes';
 import { session } from '@/auth/session';
 import { Bouton, Carte, Champ, Dialogue, Selecteur, Squelette } from '@/components/ui';
 import { initiales } from '@/utils/format';
 
-import { saisirTelephone } from '../../utils/telephone';
+import { MESSAGE_TELEPHONE, saisirTelephone, telephoneValide } from '../../utils/telephone';
+import { emailValide, erreursParChamp, MESSAGE_EMAIL } from '@/utils/saisie';
 /** Informations publiques de la compagnie (vues par les clients), provinces desservies et logo. */
 export default function Parametres() {
   const queryClient = useQueryClient();
@@ -24,8 +25,12 @@ export default function Parametres() {
   const provinces = useQuery({ queryKey: ['provinces'], queryFn: async () => ((await obtenir('/api/adminCompagnie/provinces/recuperListeProvince', { per_page: 200 })).data?.provinces || []) as any[], staleTime: 10 * 60_000 });
   const c = compagnie.data;
 
+  // Le formulaire n'est rempli qu'au premier chargement : un rafraîchissement des données
+  // (après un changement de logo par exemple) n'efface pas les modifications en cours.
+  const rempli = useRef(false);
   useEffect(() => {
-    if (!c) return;
+    if (!c || rempli.current) return;
+    rempli.current = true;
     setF({ description: c.description || '', telephone: c.telephone || '', email: c.email || '', adresse: c.adresse || '', localisation: c.localisation?.id ? String(c.localisation.id) : '' });
     setDesservies((c.provinces_desservies || []).map((p: any) => Number(p.id)));
   }, [c]);
@@ -34,7 +39,8 @@ export default function Parametres() {
 
   const enregistrer = async () => {
     const e: Record<string, string> = {};
-    if (f.email.trim() && !/^\S+@\S+\.\S+$/.test(f.email.trim())) e.email = 'Adresse e-mail invalide.';
+    if (f.email.trim() && !emailValide(f.email)) e.email = MESSAGE_EMAIL;
+    if (f.telephone.trim() && !telephoneValide(f.telephone)) e.telephone = MESSAGE_TELEPHONE;
     if (desservies.length === 0) e.provinces = 'Choisissez au moins une province desservie.';
     setErreurs(e);
     if (Object.keys(e).length) return;
@@ -51,7 +57,9 @@ export default function Parametres() {
       queryClient.invalidateQueries({ queryKey: ['ma-compagnie'] });
       setMessage({ titre: 'C’est enregistré', texte: 'Les clients voient désormais ces informations sur la fiche de votre compagnie.' });
     } catch (err) {
-      setMessage({ titre: 'Enregistrement impossible', texte: messageErreur(err) });
+      const parChamp = erreursParChamp(champsErreurs(err), { comp_description: 'description', comp_phone: 'telephone', comp_email: 'email', comp_adresse: 'adresse', comp_localisation: 'localisation', provinces_desservies: 'provinces' });
+      if (Object.keys(parChamp).length) setErreurs(parChamp);
+      setMessage({ titre: 'Enregistrement impossible', texte: Object.keys(parChamp).length ? 'Corrigez le champ indiqué en rouge, puis réessayez.' : messageErreur(err) });
     } finally {
       setEnvoi(false);
     }
@@ -71,6 +79,7 @@ export default function Parametres() {
       const u = session.utilisateur();
       if (u?.compagnie) session.majUtilisateur({ compagnie: { ...u.compagnie, logo: url } });
       queryClient.invalidateQueries({ queryKey: ['ma-compagnie'] });
+      setMessage({ titre: 'Logo modifié', texte: 'Les clients voient maintenant votre nouveau logo.' });
     } catch (err) {
       setMessage({ titre: 'Logo non modifié', texte: messageErreur(err) });
     } finally {
@@ -85,6 +94,7 @@ export default function Parametres() {
       const u = session.utilisateur();
       if (u?.compagnie) session.majUtilisateur({ compagnie: { ...u.compagnie, logo: null } });
       queryClient.invalidateQueries({ queryKey: ['ma-compagnie'] });
+      setMessage({ titre: 'Logo retiré', texte: 'Vos initiales s’affichent à la place du logo.' });
     } catch (err) {
       setMessage({ titre: 'Logo non retiré', texte: messageErreur(err) });
     } finally {
@@ -140,9 +150,9 @@ export default function Parametres() {
           />
         </label>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Champ libelle="Téléphone" type="tel" value={f.telephone} inputMode="numeric" maxLength={10} onChange={(e) => setF({ ...f, telephone: saisirTelephone(e.target.value) })} />
-          <Champ libelle="E-mail" type="email" value={f.email} erreur={erreurs.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
-          <Champ libelle="Adresse" value={f.adresse} onChange={(e) => setF({ ...f, adresse: e.target.value })} />
+          <Champ libelle="Téléphone" type="tel" value={f.telephone} inputMode="numeric" maxLength={10} erreur={erreurs.telephone} onChange={(e) => setF({ ...f, telephone: saisirTelephone(e.target.value) })} />
+          <Champ libelle="E-mail" type="email" value={f.email} maxLength={150} erreur={erreurs.email} onChange={(e) => setF({ ...f, email: e.target.value.replace(/\s/g, '') })} />
+          <Champ libelle="Adresse" value={f.adresse} maxLength={255} erreur={erreurs.adresse} onChange={(e) => setF({ ...f, adresse: e.target.value })} />
           <Selecteur libelle="Ville du siège" value={f.localisation} onChange={(e) => setF({ ...f, localisation: e.target.value })} aide="C’est la ville de départ de vos trajets.">
             <option value="">Choisir</option>
             {(provinces.data || []).map((p) => (

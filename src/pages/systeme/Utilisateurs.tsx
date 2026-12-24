@@ -3,7 +3,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { Mail, Phone, RefreshCw, Search, Trash2, UserCheck, UserX, Users } from 'lucide-react';
 import { api, messageErreur } from '@/api/client';
 import { obtenir } from '@/api/requetes';
-import { Bouton, Carte, Dialogue, Erreur, Pastille, Selecteur, Squelette, Tiroir, Vide } from '@/components/ui';
+import { avis, Bouton, Carte, Dialogue, Erreur, Pastille, Selecteur, Squelette, Tiroir, Vide } from '@/components/ui';
 import { MotDePasseProvisoire } from '@/components/systeme/MotDePasseProvisoire';
 import { Kpi, Tableau } from '@/components/tableau';
 import { initiales, nombre } from '@/utils/format';
@@ -137,6 +137,7 @@ function FicheUtilisateur({ utilisateur, onFermer, onChange }: { utilisateur: an
       await c.appel();
       queryClient.invalidateQueries({ queryKey: ['systeme', 'utilisateurs'] });
       onChange({ ...utilisateur, statut: c.nouveau });
+      avis(c.nouveau === 3 ? `Le compte de ${nom} est supprimé.` : c.nouveau === 2 ? `Le compte de ${nom} est désactivé.` : `Le compte de ${nom} est actif.`);
     } catch (e) {
       setMessage({ titre: 'Action impossible', texte: messageErreur(e) });
     } finally {

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Minus, Plus } from 'lucide-react';
 import { api, messageErreur } from '@/api/client';
 import { Bouton, Champ, Dialogue, Selecteur } from '@/components/ui';
@@ -104,7 +105,7 @@ export function EditeurPlan({ ouvert, voitureId, titre, grilleInitiale, placesAc
       })
     );
   const appliquerModele = () => {
-    const n = Math.max(1, Math.min(100, Number(placesModele) || 16));
+    const n = Math.max(1, Math.min(70, Number(placesModele) || 16));
     setGrille(modele === 'bus22' ? modeleBus(n, 2, 2) : modele === 'bus21' ? modeleBus(n, 2, 1) : modeleMinibus(n));
     setConfirmer(null);
   };
@@ -125,10 +126,13 @@ export function EditeurPlan({ ouvert, voitureId, titre, grilleInitiale, placesAc
   };
   const fermer = () => (modifie ? setConfirmer('abandon') : onFermer());
 
-  return (
+  // Rendu à la racine de la page : il s'ouvre depuis le tiroir d'un véhicule
+  return createPortal(
     <dialog
       ref={ref}
       onCancel={(e) => {
+        // Échap dans une fenêtre de confirmation de l'éditeur ne ferme pas l'éditeur
+        if (e.target !== e.currentTarget) return;
         e.preventDefault();
         fermer();
       }}
@@ -149,8 +153,15 @@ export function EditeurPlan({ ouvert, voitureId, titre, grilleInitiale, placesAc
                 <option value="bus22">Bus (2 + 2)</option>
                 <option value="bus21">Bus (2 + 1)</option>
               </Selecteur>
-              <Champ libelle="Nombre de places" inputMode="numeric" value={placesModele} onChange={(e) => setPlacesModele(e.target.value.replace(/\D/g, '').slice(0, 3))} />
-              <Bouton variante="secondaire" onClick={() => setConfirmer('modele')}>
+              <Champ
+                libelle="Nombre de places"
+                inputMode="numeric"
+                value={placesModele}
+                erreur={placesModele !== '' && (Number(placesModele) < 1 || Number(placesModele) > 70) ? 'Le nombre de places doit être entre 1 et 70.' : undefined}
+                aide="De 1 à 70 places."
+                onChange={(e) => setPlacesModele(e.target.value.replace(/\D/g, '').slice(0, 2))}
+              />
+              <Bouton variante="secondaire" disabled={placesModele !== '' && (Number(placesModele) < 1 || Number(placesModele) > 70)} onClick={() => setConfirmer('modele')}>
                 Appliquer ce modèle
               </Bouton>
             </div>
@@ -238,6 +249,7 @@ export function EditeurPlan({ ouvert, voitureId, titre, grilleInitiale, placesAc
       <Dialogue ouvert={!!erreur} titre="Plan non enregistré" onFermer={() => setErreur(null)}>
         {erreur}
       </Dialogue>
-    </dialog>
+    </dialog>,
+    document.body
   );
 }

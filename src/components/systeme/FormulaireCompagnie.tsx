@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Search } from 'lucide-react';
-import { api, messageErreur } from '@/api/client';
+import { api, champsErreurs, messageErreur } from '@/api/client';
 import { obtenir } from '@/api/requetes';
 import { Bouton, Champ, Dialogue, Selecteur, Squelette, Tiroir } from '@/components/ui';
 
-import { saisirTelephone } from '../../utils/telephone';
+import { MESSAGE_TELEPHONE, saisirTelephone, telephoneValide } from '../../utils/telephone';
+import { emailValide, MESSAGE_EMAIL, nomValide, saisirNom } from '@/utils/saisie';
 import { libelleSeuil, optionsSeuil } from '@/utils/systeme';
 /**
  * Créer une compagnie (identité, activité, partenaires, administrateur) ou la
@@ -41,7 +42,16 @@ export function FormulaireCompagnie({ ouvert, compagnieId, onFermer, onEnregistr
   const [modes, setModes] = useState<any[]>([]);
   const [envoi, setEnvoi] = useState(false);
   const [message, setMessage] = useState<{ titre: string; texte: string; ok?: boolean } | null>(null);
-  const maj = (x: Partial<typeof VIDE>) => setF((v) => ({ ...v, ...x }));
+  const [erreurs, setErreurs] = useState<Partial<Record<keyof typeof VIDE, string>>>({});
+  const maj = (x: Partial<typeof VIDE>) => {
+    setF((v) => ({ ...v, ...x }));
+    // L'erreur d'un champ disparaît dès qu'on le corrige
+    setErreurs((e) => {
+      const n = { ...e };
+      for (const k of Object.keys(x)) delete n[k as keyof typeof VIDE];
+      return n;
+    });
+  };
 
   const provinces = useQuery({ queryKey: ['systeme', 'provinces', 'toutes'], queryFn: async () => ((await obtenir('/api/admin/provinces/recuperListeProvince', { per_page: 200 })).data?.provinces || []) as any[], enabled: ouvert });
   const compagnies = useQuery({ queryKey: ['systeme', 'compagnies', 'toutes'], queryFn: async () => ((await obtenir('/api/admin/compagnies/recupListecompagnie', { per_page: 200, statut: 1 })).data?.compagnies || []) as any[], enabled: ouvert && !edition });
@@ -55,6 +65,7 @@ export function FormulaireCompagnie({ ouvert, compagnieId, onFermer, onEnregistr
     setPartenaires([]);
     setRechercheP('');
     setModes([]);
+    setErreurs({});
   }, [ouvert, compagnieId]);
 
   useEffect(() => {
@@ -70,30 +81,40 @@ export function FormulaireCompagnie({ ouvert, compagnieId, onFermer, onEnregistr
     return (compagnies.data || []).filter((c) => !r || `${c.nom} ${c.localisation?.nom || ''}`.toLowerCase().includes(r));
   }, [compagnies.data, rechercheP]);
 
-  const verifier = (n: number): string | null => {
+  /** Erreurs de l'étape, affichées sous chaque champ concerné. */
+  const verifier = (n: number): Partial<Record<keyof typeof VIDE, string>> => {
+    const e: Partial<Record<keyof typeof VIDE, string>> = {};
     if (n === 0) {
-      if (!f.nom.trim()) return 'Indiquez le nom de la compagnie.';
-      if (!f.description.trim()) return 'Ajoutez une courte description.';
-      if (!f.telephone.trim() || !f.email.trim()) return 'Indiquez le téléphone et l’e-mail de la compagnie.';
-      if (!/^\S+@\S+\.\S+$/.test(f.email.trim())) return 'L’e-mail de la compagnie n’est pas valide.';
-      if (!f.adresse.trim()) return 'Indiquez l’adresse du siège.';
+      if (!f.nom.trim()) e.nom = 'Indiquez le nom de la compagnie.';
+      if (!f.description.trim()) e.description = 'Ajoutez une courte description.';
+      if (!f.telephone.trim()) e.telephone = 'Indiquez le téléphone de la compagnie.';
+      else if (!telephoneValide(f.telephone)) e.telephone = MESSAGE_TELEPHONE;
+      if (!f.email.trim()) e.email = 'Indiquez l’e-mail de la compagnie.';
+      else if (!emailValide(f.email)) e.email = MESSAGE_EMAIL;
+      if (!f.adresse.trim()) e.adresse = 'Indiquez l’adresse du siège.';
     }
     if (n === 1) {
-      if (!f.localisation) return 'Choisissez la province du siège.';
-      if (!f.nif.trim() || !f.stat.trim()) return 'Indiquez le NIF et le numéro STAT.';
+      if (!f.localisation) e.localisation = 'Choisissez la province du siège.';
+      if (!f.nif.trim()) e.nif = 'Indiquez le NIF.';
+      if (!f.stat.trim()) e.stat = 'Indiquez le numéro STAT.';
     }
     if (n === 3) {
-      if (!f.adminPrenom.trim() || !f.adminNom.trim()) return 'Indiquez le prénom et le nom de l’administrateur.';
-      if (!/^\S+@\S+\.\S+$/.test(f.adminEmail.trim())) return 'L’e-mail de l’administrateur n’est pas valide.';
-      if (!f.adminTelephone.trim()) return 'Indiquez le téléphone de l’administrateur.';
-      if (f.adminMdp.length < 6) return 'Le mot de passe doit avoir au moins 6 caractères.';
+      if (!f.adminPrenom.trim()) e.adminPrenom = 'Indiquez le prénom.';
+      else if (!nomValide(f.adminPrenom)) e.adminPrenom = 'Le prénom doit contenir au moins 2 lettres.';
+      if (!f.adminNom.trim()) e.adminNom = 'Indiquez le nom.';
+      else if (!nomValide(f.adminNom)) e.adminNom = 'Le nom doit contenir au moins 2 lettres.';
+      if (!emailValide(f.adminEmail)) e.adminEmail = f.adminEmail.trim() ? MESSAGE_EMAIL : 'Indiquez l’e-mail de connexion.';
+      if (!f.adminTelephone.trim()) e.adminTelephone = 'Indiquez le téléphone de l’administrateur.';
+      else if (!telephoneValide(f.adminTelephone)) e.adminTelephone = MESSAGE_TELEPHONE;
+      if (f.adminMdp.length < 6) e.adminMdp = 'Le mot de passe doit avoir au moins 6 caractères.';
     }
-    return null;
+    return e;
   };
 
   const suivant = () => {
     const e = verifier(etape);
-    if (e) return setMessage({ titre: 'Il manque une information', texte: e });
+    setErreurs(e);
+    if (Object.keys(e).length) return;
     if (etape < etapes.length - 1) setEtape(etape + 1);
     else enregistrer();
   };
@@ -132,7 +153,22 @@ export function FormulaireCompagnie({ ouvert, compagnieId, onFermer, onEnregistr
       setMessage({ titre: edition ? 'Compagnie modifiée' : 'Compagnie créée', texte: edition ? 'Les modifications sont enregistrées.' : `${f.adminPrenom} peut maintenant se connecter avec ${f.adminEmail}.`, ok: true });
       onEnregistre?.(id);
     } catch (e) {
-      setMessage({ titre: edition ? 'Modification impossible' : 'Création impossible', texte: messageErreur(e) });
+      // Erreurs du serveur par champ (« e-mail déjà utilisé »…) : affichées sous le champ, à la bonne étape
+      const serveur = champsErreurs(e);
+      const CLES: Record<string, keyof typeof VIDE> = {
+        comp_nom: 'nom', comp_description: 'description', comp_phone: 'telephone', comp_email: 'email', comp_adresse: 'adresse',
+        comp_nif: 'nif', comp_stat: 'stat', comp_localisation: 'localisation',
+        admin_prenom: 'adminPrenom', admin_nom: 'adminNom', admin_email: 'adminEmail', admin_telephone: 'adminTelephone', admin_mot_de_passe: 'adminMdp',
+      };
+      const parChamp: Partial<Record<keyof typeof VIDE, string>> = {};
+      for (const [k, v] of Object.entries(serveur)) if (CLES[k]) parChamp[CLES[k]] = v;
+      const ETAPE_DU_CHAMP: Record<string, number> = { nom: 0, description: 0, telephone: 0, email: 0, adresse: 0, localisation: 1, nif: 1, stat: 1 };
+      const champs = Object.keys(parChamp);
+      if (champs.length) {
+        setErreurs(parChamp);
+        setEtape(Math.min(...champs.map((c) => ETAPE_DU_CHAMP[c] ?? 3)));
+      }
+      setMessage({ titre: edition ? 'Modification impossible' : 'Création impossible', texte: champs.length ? 'Corrigez le champ indiqué en rouge, puis réessayez.' : messageErreur(e) });
     } finally {
       setEnvoi(false);
     }
@@ -174,22 +210,24 @@ export function FormulaireCompagnie({ ouvert, compagnieId, onFermer, onEnregistr
         <Squelette className="h-64" />
       ) : etape === 0 ? (
         <div className="flex flex-col gap-3">
-          <Champ libelle="Nom de la compagnie" value={f.nom} onChange={(e) => maj({ nom: e.target.value })} placeholder="Mahery Trans" />
+          <Champ libelle="Nom de la compagnie" value={f.nom} maxLength={100} erreur={erreurs.nom} onChange={(e) => maj({ nom: e.target.value })} placeholder="Mahery Trans" />
           <label className="flex flex-col gap-1.5">
             <span className="text-[12.5px] font-bold text-encre-douce">Description</span>
-            <textarea value={f.description} onChange={(e) => maj({ description: e.target.value })} rows={3} placeholder="Ce que les voyageurs doivent savoir" className="rounded-champ border-[1.5px] border-champ px-3 py-2.5 text-sm font-semibold outline-none focus:border-ocean-800 focus:ring-4 focus:ring-ocean-50" />
+            <textarea value={f.description} maxLength={1000} aria-invalid={erreurs.description ? true : undefined} onChange={(e) => maj({ description: e.target.value })} rows={3} placeholder="Ce que les voyageurs doivent savoir" className={`rounded-champ border-[1.5px] px-3 py-2.5 text-sm font-semibold outline-none focus:border-ocean-800 focus:ring-4 focus:ring-ocean-50 ${erreurs.description ? 'border-danger' : 'border-champ'}`} />
+            {erreurs.description && <span className="text-[12.5px] font-bold text-danger">{erreurs.description}</span>}
           </label>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Champ libelle="Téléphone" type="tel" value={f.telephone} inputMode="numeric" maxLength={10} onChange={(e) => maj({ telephone: saisirTelephone(e.target.value) })} placeholder="034 00 000 00" />
-            <Champ libelle="E-mail" type="email" value={f.email} onChange={(e) => maj({ email: e.target.value })} placeholder="contact@…" />
+            <Champ libelle="Téléphone" type="tel" value={f.telephone} inputMode="numeric" maxLength={10} erreur={erreurs.telephone} onChange={(e) => maj({ telephone: saisirTelephone(e.target.value) })} placeholder="034 00 000 00" />
+            <Champ libelle="E-mail" type="email" value={f.email} maxLength={150} erreur={erreurs.email} onChange={(e) => maj({ email: e.target.value.replace(/\s/g, '') })} placeholder="contact@…" />
           </div>
-          <Champ libelle="Adresse du siège" value={f.adresse} onChange={(e) => maj({ adresse: e.target.value })} placeholder="Lot, quartier, ville" />
+          <Champ libelle="Adresse du siège" value={f.adresse} maxLength={255} erreur={erreurs.adresse} onChange={(e) => maj({ adresse: e.target.value })} placeholder="Lot, quartier, ville" />
         </div>
       ) : etape === 1 ? (
         <div className="flex flex-col gap-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <Selecteur
               libelle="Province du siège"
+              erreur={erreurs.localisation}
               value={f.localisation}
               onChange={(e) => {
                 maj({ localisation: e.target.value });
@@ -211,8 +249,8 @@ export function FormulaireCompagnie({ ouvert, compagnieId, onFermer, onEnregistr
                 </option>
               ))}
             </Selecteur>
-            <Champ libelle="NIF" value={f.nif} inputMode="numeric" onChange={(e) => maj({ nif: e.target.value })} />
-            <Champ libelle="STAT" value={f.stat} onChange={(e) => maj({ stat: e.target.value })} placeholder="N° statistique" />
+            <Champ libelle="NIF" value={f.nif} maxLength={30} erreur={erreurs.nif} aide="Tel qu’écrit sur la carte fiscale" onChange={(e) => maj({ nif: e.target.value.replace(/[^A-Za-z0-9 -]/g, '').replace(/ {2,}/g, ' ').toUpperCase() })} />
+            <Champ libelle="STAT" value={f.stat} maxLength={30} erreur={erreurs.stat} onChange={(e) => maj({ stat: e.target.value.replace(/[^A-Za-z0-9 -]/g, '').replace(/ {2,}/g, ' ').toUpperCase() })} placeholder="N° statistique" />
           </div>
           <div className="flex flex-col gap-2">
             <span className="text-[12.5px] font-bold text-encre-douce">Provinces desservies (les trajets ne pourront arriver que dans ces provinces)</span>
@@ -268,12 +306,12 @@ export function FormulaireCompagnie({ ouvert, compagnieId, onFermer, onEnregistr
         <div className="flex flex-col gap-3">
           <p className="m-0 text-[14px] font-semibold text-encre-douce">Ce compte gérera la compagnie dans l’application et sur le back-office (voyages, véhicules, paiements).</p>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Champ libelle="Prénom" value={f.adminPrenom} onChange={(e) => maj({ adminPrenom: e.target.value })} />
-            <Champ libelle="Nom" value={f.adminNom} onChange={(e) => maj({ adminNom: e.target.value })} />
-            <Champ libelle="E-mail de connexion" type="email" autoComplete="off" value={f.adminEmail} onChange={(e) => maj({ adminEmail: e.target.value })} />
-            <Champ libelle="Téléphone" type="tel" value={f.adminTelephone} inputMode="numeric" maxLength={10} onChange={(e) => maj({ adminTelephone: saisirTelephone(e.target.value) })} />
+            <Champ libelle="Prénom" value={f.adminPrenom} maxLength={60} erreur={erreurs.adminPrenom} onChange={(e) => maj({ adminPrenom: saisirNom(e.target.value) })} />
+            <Champ libelle="Nom" value={f.adminNom} maxLength={60} erreur={erreurs.adminNom} onChange={(e) => maj({ adminNom: saisirNom(e.target.value) })} />
+            <Champ libelle="E-mail de connexion" type="email" autoComplete="off" maxLength={150} value={f.adminEmail} erreur={erreurs.adminEmail} onChange={(e) => maj({ adminEmail: e.target.value.replace(/\s/g, '') })} />
+            <Champ libelle="Téléphone" type="tel" value={f.adminTelephone} inputMode="numeric" maxLength={10} erreur={erreurs.adminTelephone} onChange={(e) => maj({ adminTelephone: saisirTelephone(e.target.value) })} />
           </div>
-          <Champ libelle="Mot de passe provisoire" type="password" autoComplete="new-password" value={f.adminMdp} onChange={(e) => maj({ adminMdp: e.target.value })} aide="Au moins 6 caractères. À transmettre à l’administrateur, qui pourra le changer." />
+          <Champ libelle="Mot de passe provisoire" type="password" autoComplete="new-password" value={f.adminMdp} erreur={erreurs.adminMdp} onChange={(e) => maj({ adminMdp: e.target.value })} aide="Au moins 6 caractères. À transmettre à l’administrateur, qui pourra le changer." />
         </div>
       )}
 

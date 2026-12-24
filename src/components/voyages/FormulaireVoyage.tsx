@@ -198,6 +198,7 @@ export function FormulaireVoyage({ ouvert, voyageId, onFermer, onEnregistre }: {
     setEnvoi(true);
     try {
       let texte: string;
+      let echecs = 0;
       if (plusieurs) {
         const r = await api.post('/api/adminCompagnie/voyage/programmerVoyagesMultiples', {
           voyages: dates.map((d) => ({
@@ -209,7 +210,10 @@ export function FormulaireVoyage({ ouvert, voyageId, onFermer, onEnregistre }: {
           ...champsPublication,
         });
         const erreurs: string[] = r.data?.data?.erreurs || [];
-        texte = (r.data?.message || `${dates.length} voyages enregistrés.`) + (erreurs.length ? `\n${erreurs.join('\n')}` : '');
+        echecs = erreurs.length;
+        texte = echecs
+          ? `${dates.length - echecs} voyage(s) créé(s) sur ${dates.length}. Ceux-ci n’ont pas été créés :\n${erreurs.join('\n')}\nCorrigez ces dates puis enregistrez-les à nouveau.`
+          : r.data?.message || `${dates.length} voyages enregistrés.`;
       } else {
         const data = { ...base, voyage_date: dates[0], voyage_heure_depart: heure, ...champsPublication };
         const r = edition ? await api.put(`/api/adminCompagnie/voyage/updateVoyage/${voyageId}`, data) : await api.post('/api/adminCompagnie/voyage/programmerVoyage', data);
@@ -223,7 +227,11 @@ export function FormulaireVoyage({ ouvert, voyageId, onFermer, onEnregistre }: {
       queryClient.invalidateQueries({ queryKey: ['voyages'] });
       queryClient.invalidateQueries({ queryKey: ['planning'] });
       queryClient.invalidateQueries({ queryKey: ['voyage'] });
-      setMessage({ titre: edition ? 'Voyage modifié' : plusieurs ? 'Voyages enregistrés' : 'Voyage enregistré', texte, ok: true });
+      setMessage(
+        echecs
+          ? { titre: 'Certains voyages n’ont pas été créés', texte }
+          : { titre: edition ? 'Voyage modifié' : plusieurs ? 'Voyages enregistrés' : 'Voyage enregistré', texte, ok: true }
+      );
     } catch (e) {
       setMessage({ titre: edition ? 'Modification impossible' : 'Planification impossible', texte: messageErreur(e) });
     } finally {

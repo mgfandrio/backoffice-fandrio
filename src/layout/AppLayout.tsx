@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Bell, Menu as IconeMenu, Plus, X } from 'lucide-react';
+import { Bell, BellRing, Menu as IconeMenu, Plus, X } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
 import { useNonLues } from '@/api/requetes';
+import { useNotificationsEnDirect } from '@/api/tempsReel';
+import { sons } from '@/utils/son';
 import { entreeDe } from '@/navigation/menus';
-import { Bouton, Dialogue } from '@/components/ui';
+import { Bouton, Dialogue, ZoneAvis } from '@/components/ui';
 import { Menu } from './Menu';
 
 /**
@@ -22,6 +25,28 @@ export function AppLayout() {
   const nonLues = compteNotifs?.count || 0;
   const urgentes = compteNotifs?.urgentes || 0;
   const entree = entreeDe(utilisateur?.role, location.pathname);
+  const queryClient = useQueryClient();
+  const [annonce, setAnnonce] = useState<{ urgente: boolean } | null>(null);
+  const minuterie = useRef<number | null>(null);
+
+  // Nouvelle notification (signal en direct) : cloche, listes et pastilles du menu relues aussitôt
+  useNotificationsEnDirect(compteNotifs?.canal, ({ urgente }) => {
+    // Seuls les écrans affichés sont relus (requêtes actives) : la liste peut être large sans coût
+    for (const cle of [
+      'notifications', 'paiements', 'suivi', 'planning', 'versements', 'systeme', 'remboursements', 'reservations',
+      'ma-collecte', 'portefeuille', 'embarquement', 'restes', 'caisse', 'compagnie', 'voyage', 'voyages',
+      'guichet', 'tableau-bord-financier', 'tableau-bord-exploitation', 'chiffre-affaires', 'factures',
+    ]) {
+      queryClient.invalidateQueries({ queryKey: [cle] });
+    }
+    if (urgente) sons.attention();
+    setAnnonce({ urgente });
+    if (minuterie.current) window.clearTimeout(minuterie.current);
+    minuterie.current = window.setTimeout(() => setAnnonce(null), 8000);
+  });
+  useEffect(() => () => {
+    if (minuterie.current) window.clearTimeout(minuterie.current);
+  }, []);
   const compagnie = utilisateur?.role === 2;
 
   // Titre de l'onglet du navigateur
@@ -115,8 +140,26 @@ export function AppLayout() {
         <main className="min-w-0 flex-1">
           <Outlet />
         </main>
+
+        {/* Annonce d'une nouvelle notification (8 s) */}
+        {annonce && location.pathname !== '/notifications' && (
+          <div
+            role="status"
+            className={`fixed bottom-5 right-5 z-50 flex max-w-[calc(100vw-40px)] items-center gap-3 rounded-carte border-2 bg-white py-3 pl-4 pr-2 shadow-2xl ${annonce.urgente ? 'border-danger' : 'border-ocean-100'}`}
+          >
+            <BellRing className={`h-5 w-5 flex-none ${annonce.urgente ? 'text-danger' : 'text-ocean-800'}`} aria-hidden />
+            <span className="text-[14px] font-bold">{annonce.urgente ? 'Nouvelle notification urgente' : 'Nouvelle notification'}</span>
+            <Bouton compact variante={annonce.urgente ? 'danger' : 'secondaire'} onClick={() => { setAnnonce(null); navigate('/notifications'); }}>
+              Voir
+            </Bouton>
+            <button type="button" onClick={() => setAnnonce(null)} aria-label="Fermer" className="flex h-9 w-9 items-center justify-center rounded-lg text-encre-douce hover:bg-fond">
+              <X className="h-4 w-4" aria-hidden />
+            </button>
+          </div>
+        )}
       </div>
 
+      <ZoneAvis />
       <Dialogue
         ouvert={confirmerSortie}
         titre="Se déconnecter ?"

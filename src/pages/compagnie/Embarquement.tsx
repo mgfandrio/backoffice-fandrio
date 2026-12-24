@@ -81,6 +81,7 @@ export default function Embarquement() {
   const [aBordManuel, setABordManuel] = useState<any>(null);
   const [cloture, setCloture] = useState(false);
   const [envoi, setEnvoi] = useState(false);
+  const enCours = useRef(false);
   const [message, setMessage] = useState<{ titre: string; texte: string } | null>(null);
   // Encaissement du reste ou confirmation du paiement (depuis le résultat ou la liste)
   const [reglement, setReglement] = useState<Reglement | null>(null);
@@ -153,7 +154,9 @@ export default function Embarquement() {
 
   const embarquer = async (billet: any, ids: number[]) => {
     const resId = billet?.reservation?.res_id;
-    if (!resId || ids.length === 0) return;
+    // Verrou immédiat (pas l'état React) : un double Entrée ou un scanner qui envoie deux fois n'embarque qu'une fois
+    if (!resId || ids.length === 0 || enCours.current) return;
+    enCours.current = true;
     setEnvoi(true);
     try {
       const r = await api.post(`/api/adminCompagnie/reservations/${resId}/embarquer`, { voyageurs: ids });
@@ -177,6 +180,7 @@ export default function Embarquement() {
         setResultat({ ton: 'refus', titre: 'Embarquement impossible', detail: messageErreur(e) });
       }
     } finally {
+      enCours.current = false;
       setEnvoi(false);
     }
   };

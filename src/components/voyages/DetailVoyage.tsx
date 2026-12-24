@@ -22,6 +22,8 @@ export function DetailVoyage({ voyageId, apercu, onFermer, onModifier }: { voyag
   const [vue, setVue] = useState<Vue>('plan');
   const [sieges, setSieges] = useState<SiegePlan[]>([]);
   const [action, setAction] = useState<Action | null>(null);
+  const [erreurAction, setErreurAction] = useState('');
+  useEffect(() => setErreurAction(''), [action]);
   const [nouvelleDate, setNouvelleDate] = useState('');
   const [nouvelleHeure, setNouvelleHeure] = useState('');
   const [envoi, setEnvoi] = useState(false);
@@ -91,7 +93,7 @@ export function DetailVoyage({ voyageId, apercu, onFermer, onModifier }: { voyag
         reactiver: () => api.patch(`/api/adminCompagnie/voyage/${id}/reactiver`),
         reprogrammer: () => api.post(`/api/adminCompagnie/voyage/${id}/reprogrammer`, { voyage_date: nouvelleDate, ...(nouvelleHeure ? { voyage_heure_depart: nouvelleHeure } : {}) }),
       };
-      const r = await appels[action]();
+      await appels[action]();
       const textes: Record<Action, string> = {
         publier: 'Le voyage est publié : les clients peuvent réserver.',
         pause: pause ? 'Le voyage est rouvert aux réservations.' : 'Le voyage est en pause : il est caché de la recherche.',
@@ -99,13 +101,19 @@ export function DetailVoyage({ voyageId, apercu, onFermer, onModifier }: { voyag
         reactiver: 'Le voyage est réactivé. Modifiez-le pour lui donner une date à venir.',
         reprogrammer: 'Un nouveau voyage est programmé à la date choisie.',
       };
-      setMessage({ titre: 'C’est fait', texte: r.data?.message && action !== 'pause' ? `${textes[action]}` : textes[action] });
+      setAction(null);
+      setMessage({ titre: 'C’est fait', texte: textes[action] });
       actualiser();
     } catch (err) {
-      setMessage({ titre: 'Action impossible', texte: messageErreur(err) });
+      if (action === 'reprogrammer') {
+        // On garde la fenêtre ouverte : la date choisie n'est pas perdue, l'erreur s'affiche sous le champ
+        setErreurAction(messageErreur(err));
+      } else {
+        setAction(null);
+        setMessage({ titre: 'Action impossible', texte: messageErreur(err) });
+      }
     } finally {
       setEnvoi(false);
-      setAction(null);
     }
   };
 
@@ -346,7 +354,7 @@ export function DetailVoyage({ voyageId, apercu, onFermer, onModifier }: { voyag
         danger={c?.danger}
         chargement={envoi}
         onConfirmer={() => {
-          if (action === 'reprogrammer' && !nouvelleDate) return setMessage({ titre: 'Date manquante', texte: 'Choisissez la nouvelle date du voyage.' });
+          if (action === 'reprogrammer' && !nouvelleDate) return setErreurAction('Choisissez la nouvelle date du voyage.');
           executer();
         }}
         onFermer={() => setAction(null)}
@@ -354,7 +362,7 @@ export function DetailVoyage({ voyageId, apercu, onFermer, onModifier }: { voyag
         {c?.texte}
         {action === 'reprogrammer' && (
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <Champ libelle="Nouvelle date" type="date" min={dateISO()} value={nouvelleDate} onChange={(ev) => setNouvelleDate(ev.target.value)} />
+            <Champ libelle="Nouvelle date" type="date" min={dateISO()} value={nouvelleDate} onChange={(ev) => { setNouvelleDate(ev.target.value); setErreurAction(''); }} erreur={erreurAction || undefined} />
             <Champ libelle="Heure (facultatif)" type="time" value={nouvelleHeure} onChange={(ev) => setNouvelleHeure(ev.target.value)} aide="Sinon, la même heure." />
           </div>
         )}

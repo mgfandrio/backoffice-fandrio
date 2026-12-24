@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { MapPinned, Pencil, Plus, Power, Search } from 'lucide-react';
-import { api, messageErreur } from '@/api/client';
+import { api, champsErreurs, messageErreur } from '@/api/client';
+import { erreursParChamp } from '@/utils/saisie';
 import { obtenir } from '@/api/requetes';
 import { Bouton, Carte, Champ, Dialogue, Erreur, Pastille, Selecteur, Squelette, Tiroir, Vide } from '@/components/ui';
 import { Tableau } from '@/components/tableau';
@@ -193,9 +194,11 @@ function FormulaireTrajet({ ouvert, trajet, onFermer }: { ouvert: boolean; traje
     if (!f.depart) e.depart = 'Choisissez la province de départ.';
     if (!f.arrivee) e.arrivee = 'Choisissez la province d’arrivée.';
     if (!f.nom.trim()) e.nom = 'Indiquez le nom affiché aux clients.';
+    else if (!/[A-Za-zÀ-ÿ]{2}/.test(f.nom)) e.nom = 'Le nom doit contenir des lettres. Exemple : Antananarivo → Toamasina.';
     if (!Number(f.tarif)) e.tarif = 'Indiquez le tarif par place.';
     if (!Number(f.km)) e.km = 'Indiquez la distance.';
     if (!Number(f.heures) && !Number(f.minutes)) e.duree = 'Indiquez la durée du trajet : elle sert à prévoir l’arrivée des voitures.';
+    else if (Number(f.minutes) > 59) e.minutes = 'Les minutes vont de 0 à 59.';
     setErreurs(e);
     if (Object.keys(e).length) return;
     const data = {
@@ -214,7 +217,9 @@ function FormulaireTrajet({ ouvert, trajet, onFermer }: { ouvert: boolean; traje
       queryClient.invalidateQueries({ queryKey: ['trajets'] });
       setMessage({ titre: edition ? 'Trajet modifié' : 'Trajet créé', texte: edition ? 'Les modifications sont enregistrées.' : 'Vous pouvez maintenant planifier des voyages sur ce trajet.', ok: true });
     } catch (err) {
-      setMessage({ titre: edition ? 'Modification impossible' : 'Création impossible', texte: messageErreur(err) });
+      const parChamp = erreursParChamp(champsErreurs(err), { traj_nom: 'nom', pro_depart: 'depart', pro_arrivee: 'arrivee', traj_tarif: 'tarif', traj_km: 'km', traj_duree: 'duree' });
+      if (Object.keys(parChamp).length) setErreurs(parChamp);
+      setMessage({ titre: edition ? 'Modification impossible' : 'Création impossible', texte: Object.keys(parChamp).length ? 'Corrigez le champ indiqué en rouge, puis réessayez.' : messageErreur(err) });
     } finally {
       setEnvoi(false);
     }
@@ -258,6 +263,7 @@ function FormulaireTrajet({ ouvert, trajet, onFermer }: { ouvert: boolean; traje
         <Champ
           libelle="Nom affiché aux clients"
           value={f.nom}
+          maxLength={100}
           erreur={erreurs.nom}
           onChange={(e) => {
             setNomTouche(true);
@@ -267,7 +273,7 @@ function FormulaireTrajet({ ouvert, trajet, onFermer }: { ouvert: boolean; traje
         <div className="grid gap-3 sm:grid-cols-3">
           <Champ libelle="Distance (km)" inputMode="numeric" value={f.km} erreur={erreurs.km} placeholder="930" onChange={(e) => setF({ ...f, km: e.target.value.replace(/\D/g, '').slice(0, 5) })} />
           <Champ libelle="Durée : heures" inputMode="numeric" value={f.heures} erreur={erreurs.duree} placeholder="18" onChange={(e) => setF({ ...f, heures: e.target.value.replace(/\D/g, '').slice(0, 2) })} />
-          <Champ libelle="et minutes" inputMode="numeric" value={f.minutes} placeholder="00" onChange={(e) => setF({ ...f, minutes: e.target.value.replace(/\D/g, '').slice(0, 2) })} />
+          <Champ libelle="et minutes" inputMode="numeric" value={f.minutes} erreur={erreurs.minutes} placeholder="00" onChange={(e) => setF({ ...f, minutes: e.target.value.replace(/\D/g, '').slice(0, 2) })} />
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <Champ libelle="Tarif par place (Ar)" inputMode="numeric" value={f.tarif} erreur={erreurs.tarif} placeholder="55000" onChange={(e) => setF({ ...f, tarif: e.target.value.replace(/\D/g, '').slice(0, 8) })} />

@@ -11,6 +11,7 @@ import { initiales, pluriel } from '@/utils/format';
 import { dateFr } from '@/utils/periodes';
 
 import { MESSAGE_TELEPHONE, saisirTelephone, telephoneValide } from '../../utils/telephone';
+import { emailValide, MESSAGE_EMAIL, nomValide, saisirNom } from '@/utils/saisie';
 /**
  * Équipe de la compagnie : les personnes qui ont accès au back-office.
  * Tout le monde voit la liste ; seul l'admin principal ajoute, désactive,
@@ -209,9 +210,11 @@ function PanneauAjout({ ouvert, onFermer, onAjoute }: { ouvert: boolean; onFerme
     e.preventDefault();
     const err: Record<string, string> = {};
     if (!f.prenom.trim()) err.prenom = 'Indiquez le prénom.';
+    else if (!nomValide(f.prenom)) err.prenom = 'Le prénom doit contenir au moins 2 lettres.';
     if (!f.nom.trim()) err.nom = 'Indiquez le nom.';
+    else if (!nomValide(f.nom)) err.nom = 'Le nom doit contenir au moins 2 lettres.';
     if (!telephoneValide(f.telephone)) err.telephone = MESSAGE_TELEPHONE;
-    if (!/^\S+@\S+\.\S+$/.test(f.email.trim())) err.email = 'Adresse e-mail invalide.';
+    if (!emailValide(f.email)) err.email = f.email.trim() ? MESSAGE_EMAIL : 'Indiquez l’adresse e-mail.';
     setErreurs(err);
     if (Object.keys(err).length) return;
     setEnvoi(true);
@@ -222,7 +225,9 @@ function PanneauAjout({ ouvert, onFermer, onAjoute }: { ouvert: boolean; onFerme
       onAjoute({ prenom: m.prenom, nom: m.nom, identifiant: m.email, telephone: m.telephone, motDePasse: r.data?.data?.mot_de_passe_provisoire });
     } catch (ex) {
       const c = champsErreurs(ex);
-      if (Object.keys(c).length) setErreurs({ prenom: c.prenom || '', nom: c.nom || '', telephone: c.telephone || '', email: c.email || '' });
+      const connus = { prenom: c.prenom || '', nom: c.nom || '', telephone: c.telephone || '', email: c.email || '' };
+      // Aucune erreur sur un champ du formulaire : message général, pour ne jamais rester sans explication
+      if (Object.values(connus).some(Boolean)) setErreurs(connus);
       else setErreur(messageErreur(ex));
     } finally {
       setEnvoi(false);
@@ -244,11 +249,11 @@ function PanneauAjout({ ouvert, onFermer, onAjoute }: { ouvert: boolean; onFerme
     >
       <form id="form-equipe" onSubmit={envoyer} noValidate className="flex flex-col gap-4">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Champ libelle="Prénom" value={f.prenom} onChange={(e) => setF({ ...f, prenom: e.target.value })} erreur={erreurs.prenom} autoFocus />
-          <Champ libelle="Nom" value={f.nom} onChange={(e) => setF({ ...f, nom: e.target.value })} erreur={erreurs.nom} />
+          <Champ libelle="Prénom" value={f.prenom} maxLength={60} onChange={(e) => setF({ ...f, prenom: saisirNom(e.target.value) })} erreur={erreurs.prenom} autoFocus />
+          <Champ libelle="Nom" value={f.nom} maxLength={60} onChange={(e) => setF({ ...f, nom: saisirNom(e.target.value) })} erreur={erreurs.nom} />
         </div>
         <Champ libelle="Téléphone" inputMode="numeric" maxLength={10} value={f.telephone} onChange={(e) => setF({ ...f, telephone: saisirTelephone(e.target.value) })} erreur={erreurs.telephone} placeholder="Ex. : 034 12 345 67" />
-        <Champ libelle="E-mail" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} erreur={erreurs.email} placeholder="Ex. : nom@gmail.com" />
+        <Champ libelle="E-mail" type="email" value={f.email} maxLength={150} onChange={(e) => setF({ ...f, email: e.target.value.replace(/\s/g, '') })} erreur={erreurs.email} placeholder="Ex. : nom@gmail.com" />
         <Carte className="flex items-start gap-2.5 p-3.5 text-[13px] font-semibold text-encre-douce">
           <KeyRound className="mt-0.5 h-4 w-4 flex-none text-ocean-800" aria-hidden />
           Un mot de passe provisoire sera créé et affiché une seule fois. La personne choisira son propre mot de passe à sa première connexion.

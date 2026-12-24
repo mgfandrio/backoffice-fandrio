@@ -79,10 +79,10 @@ export default function EncaissementsDirects() {
     queryClient.invalidateQueries({ queryKey: ['systeme', 'passerelles', 'a-traiter'] });
   };
 
-  const relancer = async (t: any) => {
-    setEnvoi(t.reference);
+  const relancer = async (envoiARelancer: any) => {
+    setEnvoi(envoiARelancer.cle);
     try {
-      const r = await api.post(`/api/admin/reversements/${t.reversement.id}/relancer`);
+      const r = await api.post(`/api/admin/reversements/${envoiARelancer.id}/relancer`);
       setMessage({ titre: r.data?.statut ? 'Envoi réussi' : 'Envoi encore en échec', texte: r.data?.message || '' });
     } catch (e) {
       setMessage({ titre: 'Envoi impossible', texte: messageErreur(e) });
@@ -122,7 +122,7 @@ export default function EncaissementsDirects() {
       n: aTraiter.reversements_bloques,
       icone: AlertTriangle,
       titre: 'Envois aux compagnies bloqués',
-      texte: 'L’envoi de la part de la compagnie a échoué 5 fois. Vérifiez son numéro avec elle, puis renvoyez.',
+      texte: 'Un envoi à une compagnie (sa part, ou la commission rendue après une annulation) a échoué 5 fois. Vérifiez son numéro avec elle, puis renvoyez.',
     },
   ];
 
@@ -130,7 +130,7 @@ export default function EncaissementsDirects() {
     <div className="flex flex-col gap-[18px] p-4 sm:px-7 sm:py-6">
       <section className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
         <Kpi marine icone={Banknote} libelle="Encaissé par FANDRIO" valeur={ariary(totaux?.encaisse, false)} unite="Ar" detail={totaux ? pluriel(totaux.nombre, 'paiement réussi', 'paiements réussis') : undefined} chargement={q.isLoading} />
-        <Kpi icone={Coins} ton="succes" libelle="Commission gardée" valeur={ariary(totaux?.commission, false)} unite="Ar" detail="Prélevée au paiement, rien à réclamer" chargement={q.isLoading} />
+        <Kpi icone={Coins} ton="succes" libelle="Commission gardée" valeur={ariary(totaux?.commission, false)} unite="Ar" detail={totaux?.commission_rendue > 0 ? `${ariary(totaux.commission_rendue)} rendus aux compagnies (voyages annulés)` : 'Prélevée au paiement, rien à réclamer'} chargement={q.isLoading} />
         <Kpi icone={Landmark} libelle="Part des compagnies" valeur={ariary(totaux ? totaux.encaisse - totaux.commission : undefined, false)} unite="Ar" detail="Envoyée automatiquement" chargement={q.isLoading} />
       </section>
 
@@ -220,7 +220,14 @@ export default function EncaissementsDirects() {
                     <b className="block tabular-nums">{ariary(t.montant)}</b>
                     {Number(t.part_payee) === 50 && <span className="text-[12px] font-semibold text-encre-douce">moitié</span>}
                   </td>
-                  <td className="whitespace-nowrap text-right font-semibold tabular-nums">{t.statut === 'reussie' ? ariary(t.commission) : '—'}</td>
+                  <td className="whitespace-nowrap text-right font-semibold tabular-nums">
+                    <span className={t.commission_rendue ? 'line-through text-encre-douce' : ''}>{t.statut === 'reussie' ? ariary(t.commission) : '—'}</span>
+                    {t.commission_rendue && (
+                      <span className={`mt-1 block text-[12px] font-bold ${t.commission_rendue.statut === 'bloque' ? 'text-danger' : 'text-encre-douce'}`}>
+                        {t.commission_rendue.statut === 'envoye' ? 'Rendue' : t.commission_rendue.statut === 'bloque' ? 'Retour bloqué' : 'Retour en cours'}
+                      </span>
+                    )}
+                  </td>
                   <td>
                     <Pastille libelle={sp.libelle} tonalite={sp.ton} />
                     {t.message && (t.statut === 'echouee' || t.statut === 'expiree' || t.statut === 'remboursee') && <span className="mt-1 block max-w-[220px] text-[12px] font-semibold text-encre-douce">{t.message}</span>}
@@ -244,11 +251,11 @@ export default function EncaissementsDirects() {
                         Remboursé
                       </Bouton>
                     )}
-                    {rv && (rv.statut === 'bloque' || rv.statut === 'echoue') && (
-                      <Bouton compact variante="secondaire" icone={Send} chargement={envoi === t.reference} onClick={() => relancer(t)}>
-                        Renvoyer
+                    {[rv, t.commission_rendue].filter((x: any) => x && (x.statut === 'bloque' || x.statut === 'echoue')).map((x: any) => (
+                      <Bouton key={x.id} compact variante="secondaire" icone={Send} chargement={envoi === `${t.reference}-${x.id}`} onClick={() => relancer({ ...x, cle: `${t.reference}-${x.id}` })}>
+                        {x === rv ? 'Renvoyer' : 'Rendre la commission'}
                       </Bouton>
-                    )}
+                    ))}
                   </td>
                 </tr>
               );

@@ -4,7 +4,8 @@ import { Compass, MapPinned, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { api, messageErreur } from '@/api/client';
 import { obtenir } from '@/api/requetes';
 import { Bouton, Carte, Champ, Dialogue, Erreur, Selecteur, Squelette, Tiroir, Vide } from '@/components/ui';
-import { Kpi, Tableau } from '@/components/tableau';
+import { Kpi, Tableau } from '@/components/tableau';
+import { saisirNom } from '@/utils/saisie';
 import { nombre } from '@/utils/format';
 
 const ORIENTATIONS = ['Nord', 'Sud', 'Est', 'Ouest', 'Centre'];
@@ -136,7 +137,7 @@ export default function Provinces() {
       >
         {edition && (
           <form id="form-province" onSubmit={enregistrer} className="flex flex-col gap-4">
-            <Champ libelle="Nom de la province" value={edition.nom} onChange={(e) => setEdition({ ...edition, nom: e.target.value })} placeholder="Ex. : Antsirabe" autoFocus />
+            <Champ libelle="Nom de la province" value={edition.nom} maxLength={60} onChange={(e) => setEdition({ ...edition, nom: saisirNom(e.target.value) })} placeholder="Ex. : Antsirabe" autoFocus />
             <Selecteur libelle="Orientation" aide="Région de Madagascar où se trouve la province" value={edition.orientation} onChange={(e) => setEdition({ ...edition, orientation: e.target.value })}>
               {ORIENTATIONS.map((o) => <option key={o} value={o}>{o}</option>)}
             </Selecteur>

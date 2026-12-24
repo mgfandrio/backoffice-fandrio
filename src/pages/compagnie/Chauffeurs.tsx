@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil, Phone, Plus, Power, Search, Trash2, Users } from 'lucide-react';
-import { api, messageErreur } from '@/api/client';
+import { api, champsErreurs, messageErreur } from '@/api/client';
 import { obtenir } from '@/api/requetes';
 import { Bouton, Carte, Champ, Dialogue, Erreur, Pastille, Selecteur, Squelette, Tiroir, Vide } from '@/components/ui';
 import { Tableau } from '@/components/tableau';
 import { initiales, pluriel } from '@/utils/format';
 
-import { saisirTelephone } from '../../utils/telephone';
+import { MESSAGE_TELEPHONE, saisirTelephone, telephoneValide } from '../../utils/telephone';
+import { chiffres, erreursParChamp, MESSAGE_CIN, nomValide, saisirNom } from '@/utils/saisie';
 /** Chauffeurs de la compagnie : ajouter, modifier, activer ou désactiver, supprimer. */
 
 const nomDe = (c: any) => `${c.chauff_prenom || ''} ${c.chauff_nom || ''}`.trim();
@@ -190,15 +191,21 @@ function FormulaireChauffeur({ ouvert, chauffeur, onFermer }: { ouvert: boolean;
   const enregistrer = async () => {
     const e: Record<string, string> = {};
     if (!f.prenom.trim()) e.prenom = 'Indiquez le prénom.';
+    else if (!nomValide(f.prenom)) e.prenom = 'Le prénom doit contenir au moins 2 lettres.';
     if (!f.nom.trim()) e.nom = 'Indiquez le nom.';
-    if (!f.cin.trim()) e.cin = 'Indiquez le numéro de CIN.';
-    if (!f.age || Number(f.age) < 18) e.age = 'Le chauffeur doit avoir au moins 18 ans.';
+    else if (!nomValide(f.nom)) e.nom = 'Le nom doit contenir au moins 2 lettres.';
+    const cin = f.cin.replace(/\D/g, '');
+    if (!cin) e.cin = 'Indiquez le numéro de CIN.';
+    else if (cin.length !== 12) e.cin = MESSAGE_CIN;
+    if (!f.age) e.age = 'Indiquez l’âge du chauffeur.';
+    else if (Number(f.age) < 18 || Number(f.age) > 70) e.age = 'Le chauffeur doit avoir entre 18 et 70 ans.';
     if (!f.telephone.trim()) e.telephone = 'Indiquez le téléphone.';
+    else if (!telephoneValide(f.telephone)) e.telephone = MESSAGE_TELEPHONE;
     setErreurs(e);
     if (Object.keys(e).length) return;
     const data: any = { chauff_prenom: f.prenom.trim(), chauff_nom: f.nom.trim(), chauff_age: Number(f.age), chauff_permis: f.permis, chauff_phone: f.telephone.trim(), chauff_statut: Number(f.actif) };
     // En modification, le CIN n'est envoyé que s'il change (il doit rester unique)
-    if (!edition || f.cin.trim() !== chauffeur.chauff_cin) data.chauff_cin = f.cin.trim();
+    if (!edition || cin !== String(chauffeur.chauff_cin || '').replace(/\D/g, '')) data.chauff_cin = cin;
     setEnvoi(true);
     try {
       if (edition) await api.put(`/api/adminCompagnie/chauffeur/modification/${chauffeur.chauff_id}`, data);
@@ -206,7 +213,9 @@ function FormulaireChauffeur({ ouvert, chauffeur, onFermer }: { ouvert: boolean;
       queryClient.invalidateQueries({ queryKey: ['chauffeurs'] });
       setMessage({ titre: edition ? 'Chauffeur modifié' : 'Chauffeur ajouté', texte: edition ? 'Les modifications sont enregistrées.' : 'Vous pouvez maintenant l’attribuer à un véhicule.', ok: true });
     } catch (err) {
-      setMessage({ titre: edition ? 'Modification impossible' : 'Ajout impossible', texte: messageErreur(err) });
+      const parChamp = erreursParChamp(champsErreurs(err), { chauff_prenom: 'prenom', chauff_nom: 'nom', chauff_cin: 'cin', chauff_age: 'age', chauff_phone: 'telephone' });
+      if (Object.keys(parChamp).length) setErreurs(parChamp);
+      setMessage({ titre: edition ? 'Modification impossible' : 'Ajout impossible', texte: Object.keys(parChamp).length ? 'Corrigez le champ indiqué en rouge, puis réessayez.' : messageErreur(err) });
     } finally {
       setEnvoi(false);
     }
@@ -230,9 +239,9 @@ function FormulaireChauffeur({ ouvert, chauffeur, onFermer }: { ouvert: boolean;
     >
       <div className="flex flex-col gap-3">
         <div className="grid gap-3 sm:grid-cols-2">
-          <Champ libelle="Prénom" value={f.prenom} erreur={erreurs.prenom} onChange={(e) => setF({ ...f, prenom: e.target.value })} />
-          <Champ libelle="Nom" value={f.nom} erreur={erreurs.nom} onChange={(e) => setF({ ...f, nom: e.target.value })} />
-          <Champ libelle="N° CIN" value={f.cin} erreur={erreurs.cin} inputMode="numeric" placeholder="101 211 345 678" onChange={(e) => setF({ ...f, cin: e.target.value })} />
+          <Champ libelle="Prénom" value={f.prenom} maxLength={60} erreur={erreurs.prenom} onChange={(e) => setF({ ...f, prenom: saisirNom(e.target.value) })} />
+          <Champ libelle="Nom" value={f.nom} maxLength={60} erreur={erreurs.nom} onChange={(e) => setF({ ...f, nom: saisirNom(e.target.value) })} />
+          <Champ libelle="N° CIN" value={f.cin} erreur={erreurs.cin} aide={`12 chiffres (${f.cin.replace(/\D/g, '').length}/12)`} inputMode="numeric" maxLength={12} placeholder="101211345678" onChange={(e) => setF({ ...f, cin: chiffres(e.target.value, 12) })} />
           <Champ libelle="Âge" value={f.age} erreur={erreurs.age} inputMode="numeric" onChange={(e) => setF({ ...f, age: e.target.value.replace(/\D/g, '').slice(0, 2) })} />
           <Champ libelle="Téléphone" type="tel" value={f.telephone} erreur={erreurs.telephone} placeholder="034 12 345 67" inputMode="numeric" maxLength={10} onChange={(e) => setF({ ...f, telephone: saisirTelephone(e.target.value) })} />
           <Selecteur libelle="Catégorie de permis" value={f.permis} onChange={(e) => setF({ ...f, permis: e.target.value })}>

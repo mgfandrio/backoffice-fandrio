@@ -73,3 +73,18 @@ export function useSiegesEnDirect(voyageId: number | null | undefined, onSiege: 
     };
   }, [voyageId]);
 }
+
+/**
+ * Notifications en direct : l'API envoie un signal (sans contenu) sur le canal secret
+ * de l'utilisateur à chaque nouvelle notification. `onSignal` relit alors les données.
+ */
+export function useNotificationsEnDirect(canal: string | null | undefined, onSignal: (s: { type: number; urgente: boolean }) => void) {
+  const rappel = useRef(onSignal);
+  rappel.current = onSignal;
+  useEffect(() => {
+    const e = canal ? echo() : null;
+    if (!e || !canal) return;
+    e.channel(canal).listen('.notification.recue', (evt: any) => rappel.current({ type: Number(evt?.type) || 0, urgente: !!evt?.urgente }));
+    return () => e.leaveChannel(canal);
+  }, [canal]);
+}

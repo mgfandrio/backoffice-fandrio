@@ -4,7 +4,7 @@ import { Handshake, Mail, Phone } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { api, messageErreur } from '@/api/client';
 import { obtenir } from '@/api/requetes';
-import { Bouton, Carte, Dialogue, Erreur, Pastille, Selecteur, Squelette, Tiroir, Vide } from '@/components/ui';
+import { avis, Bouton, Carte, Dialogue, Erreur, Pastille, Selecteur, Squelette, Tiroir, Vide } from '@/components/ui';
 import type { Tonalite } from '@/components/ui';
 import { Tableau } from '@/components/tableau';
 import { pluriel } from '@/utils/format';
@@ -115,6 +115,7 @@ function FicheDemande({ demande: d, onFermer }: { demande: any; onFermer: () => 
     try {
       await api.patch(`/api/admin/partenaires/${d.id}`, { statut: Number(statut), note: note.trim() || null });
       queryClient.invalidateQueries({ queryKey: ['systeme', 'partenaires'] });
+      avis('La demande est enregistrée.');
       onFermer();
     } catch (e) {
       setMessage({ titre: 'Enregistrement impossible', texte: messageErreur(e) });

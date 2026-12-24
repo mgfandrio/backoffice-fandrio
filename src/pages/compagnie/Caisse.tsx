@@ -4,7 +4,7 @@ import { AlertTriangle, Banknote, CheckCircle2, Lock, Scale } from 'lucide-react
 import { api, messageErreur } from '@/api/client';
 import { obtenir } from '@/api/requetes';
 import { useAuth } from '@/auth/AuthContext';
-import { Bouton, Carte, Dialogue, Erreur, Pastille, Selecteur, Squelette, Tiroir, Vide } from '@/components/ui';
+import { avis, Bouton, Carte, Dialogue, Erreur, Pastille, Selecteur, Squelette, Tiroir, Vide } from '@/components/ui';
 import { Kpi, Panneau, Tableau } from '@/components/tableau';
 import { DonneesBon, ImpressionBon } from '@/components/impression/BonCloture';
 import { ariary, dateISO, jourLong, lireDate, nombre, pluriel } from '@/utils/format';
@@ -258,6 +258,7 @@ export default function Caisse() {
         onCloturee={(r, imprimer) => {
           setACloturer(null);
           queryClient.invalidateQueries({ queryKey: ['caisse'] });
+          avis(`La caisse de ${r?.vendeur || 'ce vendeur'} est clôturée.`);
           if (imprimer) setBon({ compagnie: utilisateur?.compagnie?.nom || 'Ma compagnie', vendeur: r.vendeur, date: r.date, cloture: r.cloture });
         }}
       />
@@ -292,8 +293,9 @@ function PanneauCloture({ caisse, date, billets, onFermer, onCloturee }: { caiss
   const ecart = total - attendu;
 
   const envoyer = async () => {
-    if (!saisi) return setErreur('Comptez l’argent de la caisse avant de clôturer.');
-    if (ecart !== 0 && note.trim().length < 3) return setErreur('Il y a un écart : expliquez-le en quelques mots dans la remarque.');
+    // Toujours refermer la confirmation avant d'afficher une erreur : sinon elle reste par-dessus et cache le message
+    if (!saisi) { setConfirmer(false); return setErreur('Comptez l’argent de la caisse avant de clôturer.'); }
+    if (ecart !== 0 && note.trim().length < 3) { setConfirmer(false); return setErreur('Il y a un écart : expliquez-le en quelques mots dans la remarque.'); }
     setEnvoi(true);
     setErreur('');
     try {
@@ -318,7 +320,10 @@ function PanneauCloture({ caisse, date, billets, onFermer, onCloturee }: { caiss
       pied={
         <>
           <Bouton variante="secondaire" onClick={onFermer} disabled={envoi}>Annuler</Bouton>
-          <Bouton icone={Lock} className="ml-auto" chargement={envoi} onClick={() => (ecart !== 0 && saisi ? setConfirmer(true) : envoyer())}>
+          <Bouton icone={Lock} className="ml-auto" chargement={envoi} onClick={() => {
+            if (ecart !== 0 && saisi && note.trim().length < 3) return setErreur('Il y a un écart : expliquez-le en quelques mots dans la remarque, puis clôturez.');
+            return ecart !== 0 && saisi ? setConfirmer(true) : envoyer();
+          }}>
             {imprimer ? 'Clôturer et imprimer le bon' : 'Clôturer la caisse'}
           </Bouton>
         </>

@@ -74,7 +74,7 @@ function TrancheAVerser({ coll, comptes, onDeclare }: { coll: any; comptes: Comp
                 </option>
               ))}
             </Selecteur>
-            <Champ libelle="Référence de l’envoi (SMS)" value={reference} onChange={(e) => setReference(e.target.value)} placeholder="Ex. MP241118.1234.A56789" autoComplete="off" />
+            <Champ libelle="Référence de l’envoi (SMS)" value={reference} maxLength={50} onChange={(e) => setReference(e.target.value.replace(/[^A-Za-z0-9.\-]/g, '').toUpperCase())} placeholder="Ex. MP241118.1234.A56789" autoComplete="off" />
             <Bouton icone={Send} onClick={valider}>
               J’ai versé
             </Bouton>

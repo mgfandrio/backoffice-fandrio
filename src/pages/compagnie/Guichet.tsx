@@ -11,7 +11,8 @@ import { DonneesTicket, ImpressionTicket } from '@/components/ticket/Ticket';
 import { RestesAPayer } from '@/components/paiements/RestesAPayer';
 import { ariary, dateISO, heure, jourRelatif, lireDate, pluriel } from '@/utils/format';
 
-import { saisirTelephone } from '../../utils/telephone';
+import { MESSAGE_TELEPHONE, saisirTelephone, telephoneValide } from '../../utils/telephone';
+import { saisirNom } from '@/utils/saisie';
 /**
  * Vente au guichet (maquette « Web · Compagnie · Vente au guichet ») :
  * 1. le départ, 2. les sièges, 3. les voyageurs et l'encaissement en espèces.
@@ -192,7 +193,12 @@ export default function Guichet() {
   const quand = voyage ? `${jourRelatif(voyage.date)} à ${heure(voyage.heure_depart)}` : '';
   const libres = sieges.filter((s) => s.statut === 'disponible').length;
   // Nom OU prénom : un seul des deux suffit
-  const nomsManquants = selection.filter((c) => !(fiches[c]?.nom || '').trim() && !(fiches[c]?.prenom || '').trim());
+  // Siège à compléter : ni nom ni prénom, ou téléphone (facultatif) commencé mais incomplet
+  const nomsManquants = selection.filter((c) => {
+    const fi = fiches[c];
+    const tel = (fi?.telephone || '').trim();
+    return (!(fi?.nom || '').trim() && !(fi?.prenom || '').trim()) || (!!tel && !telephoneValide(tel));
+  });
 
   const demanderEncaissement = useCallback(() => {
     if (!voyage || selection.length === 0 || vente) return;
@@ -525,14 +531,15 @@ export default function Guichet() {
                               ref={(el) => {
                                 champsNom.current[code] = el;
                               }}
-                              onChange={(e) => majFiche(code, 'nom', e.target.value)}
+                              maxLength={60}
+                              onChange={(e) => majFiche(code, 'nom', saisirNom(e.target.value))}
                               erreur={erreurs && !f.nom.trim() && !f.prenom.trim() ? 'Nom ou prénom obligatoire' : undefined}
                               placeholder="RAKOTO"
                               autoComplete="off"
                             />
-                            <Champ libelle="Prénom" value={f.prenom} onChange={(e) => majFiche(code, 'prenom', e.target.value)} placeholder="Jean" autoComplete="off" />
+                            <Champ libelle="Prénom" value={f.prenom} maxLength={60} onChange={(e) => majFiche(code, 'prenom', saisirNom(e.target.value))} placeholder="Jean" autoComplete="off" />
                           </div>
-                          <Champ libelle="Téléphone (facultatif)" type="tel" value={f.telephone} inputMode="numeric" maxLength={10} onChange={(e) => majFiche(code, 'telephone', saisirTelephone(e.target.value))} placeholder="034 00 000 00" autoComplete="off" />
+                          <Champ libelle="Téléphone (facultatif)" type="tel" value={f.telephone} inputMode="numeric" maxLength={10} erreur={erreurs && f.telephone.trim() && !telephoneValide(f.telephone) ? MESSAGE_TELEPHONE : undefined} onChange={(e) => majFiche(code, 'telephone', saisirTelephone(e.target.value))} placeholder="034 00 000 00" autoComplete="off" />
                         </fieldset>
                       );
                     })}

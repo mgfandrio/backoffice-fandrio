@@ -31,6 +31,9 @@ export class ErreurApi extends Error {
   }
 }
 
+/** Textes techniques (anglais du framework, SQL…) qu'il ne faut jamais montrer tels quels. */
+const TEXTE_TECHNIQUE = /unauthenticated|too many attempts|server error|no query results|sqlstate|exception|undefined|call to |stack trace|route \[/i;
+
 function normaliser(error: AxiosError<any>): ErreurApi {
   if (!error.response) {
     return new ErreurApi(
@@ -40,12 +43,22 @@ function normaliser(error: AxiosError<any>): ErreurApi {
   const { status, data } = error.response;
   const erreurs = data?.erreurs || data?.errors;
   const premiere = erreurs ? (Object.values(erreurs).flat()[0] as string | undefined) : undefined;
+  const brut: string | undefined = typeof data?.message === 'string' ? data.message.trim() : undefined;
+  const lisible = brut && !TEXTE_TECHNIQUE.test(brut) ? brut : undefined;
   const message =
     status === 403
-      ? data?.message || "Vous n'avez pas accès à cette action."
+      ? lisible || "Vous n'avez pas accès à cette action."
       : status === 429
-        ? 'Trop de requêtes. Patientez un instant puis réessayez.'
-        : (status === 422 && premiere) || data?.message || 'Une erreur est survenue.';
+        ? 'Trop d’essais d’affilée. Patientez une minute, puis réessayez.'
+        : status === 413
+          ? 'Le fichier est trop lourd. Choisissez un fichier plus petit (5 Mo maximum).'
+          : (status === 422 && premiere) ||
+            lisible ||
+            (status >= 500
+              ? 'Le serveur a rencontré un problème. Réessayez dans un instant ; si cela continue, contactez FANDRIO.'
+              : status === 404
+                ? 'Élément introuvable : il a peut-être été supprimé. Actualisez la page.'
+                : 'L’action n’a pas abouti. Réessayez dans un instant.');
   return new ErreurApi(message, status, erreurs, data);
 }
 
@@ -102,7 +115,7 @@ export function champsErreurs(e: unknown): Record<string, string> {
   return e instanceof ErreurApi && e.erreurs ? Object.fromEntries(Object.entries(e.erreurs).map(([k, v]) => [k, Array.isArray(v) ? v[0] : String(v)])) : {};
 }
 
-export function messageErreur(e: unknown, defaut = 'Une erreur est survenue.'): string {
+export function messageErreur(e: unknown, defaut = 'L’action n’a pas abouti. Réessayez dans un instant.'): string {
   if (e instanceof Error && e.message) return e.message;
   return defaut;
 }

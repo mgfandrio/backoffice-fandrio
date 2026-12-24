@@ -6,7 +6,7 @@ import type { LucideIcon } from 'lucide-react';
 import { api, messageErreur } from '@/api/client';
 import { obtenir, useNonLues } from '@/api/requetes';
 import { useAuth } from '@/auth/AuthContext';
-import { Bouton, Carte, Erreur, Squelette, Vide } from '@/components/ui';
+import { avis, Bouton, Carte, Erreur, Squelette, Vide } from '@/components/ui';
 import { depuis } from '@/utils/format';
 
 /** Icône et teinte selon le type de notification (mêmes types que l'app mobile). */
@@ -68,8 +68,16 @@ export default function Notifications() {
   });
 
   const actualiser = () => queryClient.invalidateQueries({ queryKey: ['notifications'] });
-  const lire = useMutation({ mutationFn: (id: number) => api.patch(`/api/notifications/${id}/read`), onSuccess: actualiser });
-  const toutLire = useMutation({ mutationFn: () => api.patch('/api/notifications/read-all'), onSuccess: actualiser });
+  const lire = useMutation({
+    mutationFn: (id: number) => api.patch(`/api/notifications/${id}/read`),
+    onSuccess: actualiser,
+    onError: (e) => avis(messageErreur(e, 'La notification n’a pas pu être marquée comme lue. Réessayez.'), 'erreur'),
+  });
+  const toutLire = useMutation({
+    mutationFn: () => api.patch('/api/notifications/read-all'),
+    onSuccess: () => { actualiser(); avis('Toutes les notifications sont marquées comme lues.'); },
+    onError: (e) => avis(messageErreur(e, 'Les notifications n’ont pas pu être marquées comme lues. Réessayez.'), 'erreur'),
+  });
 
   const toutes: any[] = (liste.data?.pages || []).flatMap((p: any) => p?.notifications || []);
   const affichees = filtre === 'non_lues' ? toutes.filter((n) => Number(n.notif_statut) !== 3) : toutes;

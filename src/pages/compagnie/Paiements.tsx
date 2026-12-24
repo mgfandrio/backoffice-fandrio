@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, Info } from 'lucide-react';
 import { api, messageErreur } from '@/api/client';
+import { nomValide, saisirNom } from '@/utils/saisie';
 import { obtenir } from '@/api/requetes';
 import { Bouton, Carte, Champ, Dialogue, Squelette } from '@/components/ui';
 
@@ -14,9 +15,14 @@ const OPERATEURS = [
 ];
 type Mode = { actif: boolean; numero: string; titulaire: string };
 
-function erreurNumero(o: (typeof OPERATEURS)[number], numero: string) {
+function erreurTitulaire(titulaire: string, exiger: boolean) {
+  if (!titulaire.trim()) return exiger ? 'Indiquez le nom du titulaire du compte.' : undefined;
+  return nomValide(titulaire) ? undefined : 'Le nom du titulaire doit contenir au moins 2 lettres.';
+}
+
+function erreurNumero(o: (typeof OPERATEURS)[number], numero: string, exiger = false) {
   const n = numero.replace(/\s/g, '');
-  if (!n) return undefined;
+  if (!n) return exiger ? `Indiquez le numéro ${o.nom} qui reçoit l’argent.` : undefined;
   if (n.length !== 10) return 'Le numéro doit avoir 10 chiffres.';
   if (!o.prefixes.some((p) => n.startsWith(p))) return `Un numéro ${o.nom} commence par ${o.prefixes.join(' ou ')}.`;
   return undefined;
@@ -28,6 +34,8 @@ export default function Paiements() {
   const [modes, setModes] = useState<Record<number, Mode>>(vide);
   const [initial, setInitial] = useState('');
   const [envoi, setEnvoi] = useState(false);
+  // Après un premier essai d'enregistrement, les champs manquants sont signalés en rouge
+  const [essaye, setEssaye] = useState(false);
   const [message, setMessage] = useState<{ titre: string; texte: string } | null>(null);
 
   const compagnie = useQuery({ queryKey: ['ma-compagnie'], queryFn: async () => (await obtenir('/api/adminCompagnie/ma-compagnie')).data });
@@ -49,11 +57,12 @@ export default function Paiements() {
   const modifie = JSON.stringify(modes) !== initial;
 
   const enregistrer = async () => {
+    setEssaye(true);
     for (const o of actifs) {
       const m = modes[o.id];
-      if (!m.numero.trim() || !m.titulaire.trim()) return setMessage({ titre: 'Informations manquantes', texte: `Indiquez le numéro et le titulaire du compte ${o.nom}.` });
-      const e = erreurNumero(o, m.numero);
-      if (e) return setMessage({ titre: 'Numéro invalide', texte: e });
+      if (erreurNumero(o, m.numero, true) || erreurTitulaire(m.titulaire, true)) {
+        return setMessage({ titre: 'Informations à corriger', texte: `Corrigez le compte ${o.nom} : le champ en rouge indique quoi faire.` });
+      }
     }
     setEnvoi(true);
     try {
@@ -93,8 +102,8 @@ export default function Paiements() {
               </label>
               {m.actif && (
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <Champ libelle="Numéro qui reçoit l’argent" type="tel" inputMode="numeric" value={m.numero} placeholder={`${o.prefixes[0]} 00 000 00`} erreur={erreurNumero(o, m.numero)} onChange={(e) => maj(o.id, { numero: e.target.value })} />
-                  <Champ libelle="Nom du titulaire du compte" value={m.titulaire} onChange={(e) => maj(o.id, { titulaire: e.target.value })} />
+                  <Champ libelle="Numéro qui reçoit l’argent" type="tel" inputMode="numeric" value={m.numero} placeholder={`${o.prefixes[0]} 00 000 00`} maxLength={10} erreur={erreurNumero(o, m.numero, essaye)} onChange={(e) => maj(o.id, { numero: e.target.value.replace(/\D/g, '').slice(0, 10) })} />
+                  <Champ libelle="Nom du titulaire du compte" value={m.titulaire} maxLength={100} erreur={erreurTitulaire(m.titulaire, essaye)} onChange={(e) => maj(o.id, { titulaire: saisirNom(e.target.value) })} />
                 </div>
               )}
             </Carte>
