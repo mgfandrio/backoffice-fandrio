@@ -19,7 +19,7 @@ import {
   Ticket,
   UserRound,
   Users,
-  Wallet, BarChart3, Banknote, ClipboardCheck, ArrowLeftRight, ShieldCheck, Smartphone } from 'lucide-react';
+  Wallet, BarChart3, Banknote, ClipboardCheck, ArrowLeftRight, ShieldCheck, Smartphone, Zap, HandCoins } from 'lucide-react';
 import type { Role } from '@/auth/session';
 
 /**
@@ -32,7 +32,7 @@ export interface EntreeMenu {
   libelle: string;
   icone: LucideIcon;
   etape: 0 | 2 | 3 | 4;
-  compteur?: 'suivi' | 'planning' | 'controle' | 'versements' | 'partenaires' | 'paiements' | 'collectes';
+  compteur?: 'suivi' | 'planning' | 'controle' | 'versements' | 'partenaires' | 'paiements' | 'collectes' | 'passerelle';
   /** Ce que l'écran contiendra (affiché tant qu'il n'est pas livré). */
   contenu?: string;
 }
@@ -74,6 +74,7 @@ export const MENU_COMPAGNIE: SectionMenu[] = [
       { chemin: '/compagnie/factures', libelle: 'Factures', icone: Receipt, etape: 0, contenu: 'Factures des réservations.' },
       { chemin: '/compagnie/remboursements', libelle: 'Remboursements', icone: RotateCcw, etape: 0, contenu: 'Billets à rembourser quand la compagnie annule un voyage : envoyer l’argent, saisir la référence.' },
       { chemin: '/compagnie/paiements', libelle: 'Modes de paiement', icone: CreditCard, etape: 0, contenu: 'Numéros MVola, Orange Money et Airtel Money de la compagnie.' },
+      { chemin: '/compagnie/paiements-directs', libelle: 'Paiements directs', icone: HandCoins, etape: 0, contenu: 'Billets payés directement dans l’application : commission déjà déduite, argent reçu de FANDRIO, confirmation de vos numéros.' },
     ],
   },
   {
@@ -103,6 +104,8 @@ export const MENU_SYSTEME: SectionMenu[] = [
       { chemin: '/systeme/chiffre-affaires', libelle: 'Chiffre d’affaires', icone: BarChart3, etape: 0, contenu: 'Ventes en ligne, commission FANDRIO, encaissé et reste à encaisser, par compagnie ; export Excel.' },
       { chemin: '/systeme/collectes', libelle: 'Collectes', icone: Landmark, etape: 0, compteur: 'collectes', contenu: 'Vue globale de la commission, versements déclarés à vérifier, relances, historique.' },
       { chemin: '/systeme/comptes-fandrio', libelle: 'Comptes FANDRIO', icone: Smartphone, etape: 0, contenu: 'Numéros mobile money où les compagnies envoient la commission.' },
+      { chemin: '/systeme/paiement-direct', libelle: 'Paiement direct', icone: Zap, etape: 0, contenu: 'Pour chaque opérateur : référence SMS, simulation ou API, compte marchand FANDRIO.' },
+      { chemin: '/systeme/encaissements-directs', libelle: 'Encaissements directs', icone: HandCoins, etape: 0, compteur: 'passerelle', contenu: 'Paiements reçus par FANDRIO, commission gardée, envois aux compagnies, clients à rembourser.' },
       { chemin: '/systeme/controle-paiements', libelle: 'Contrôle des paiements', icone: ClipboardCheck, etape: 0, compteur: 'controle', contenu: 'Paiements des clients pas encore vérifiés par les compagnies, remboursements à faire ou non reçus.' },
     ],
   },

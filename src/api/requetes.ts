@@ -77,6 +77,17 @@ export function useVueGlobaleCommission() {
   });
 }
 
+/** Pastille du menu de l'admin système : paiements directs à régler à la main (remboursements, envois bloqués). */
+export function useCompteurPasserelle() {
+  const { utilisateur } = useAuth();
+  return useQuery({
+    queryKey: ['systeme', 'passerelles', 'a-traiter'],
+    queryFn: async () => (await obtenir('/api/admin/passerelles/a-traiter')).data as { a_rembourser: number; reversements_bloques: number; total: number },
+    enabled: utilisateur?.role === 3,
+    refetchInterval: 2 * 60_000,
+  });
+}
+
 /** Pastille du menu de l'admin système : contrôle des paiements (cas en retard ou « rien reçu »). */
 export function useCompteurControle() {
   const { utilisateur } = useAuth();

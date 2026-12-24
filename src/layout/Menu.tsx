@@ -1,7 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import { LogOut } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
-import { useCompteurControle, useCompteurPartenaires, useCompteursCompagnie, useVueGlobaleCommission } from '@/api/requetes';
+import { useCompteurControle, useCompteurPartenaires, useCompteurPasserelle, useCompteursCompagnie, useVueGlobaleCommission } from '@/api/requetes';
 import { menuDe } from '@/navigation/menus';
 import { initiales } from '@/utils/format';
 import logoFandrio from '@/assets/logo-fandrio.png';
@@ -13,6 +13,7 @@ export function Menu({ onNaviguer, onDeconnexion }: { onNaviguer?: () => void; o
   const controle = useCompteurControle();
   const partenaires = useCompteurPartenaires();
   const commission = useVueGlobaleCommission();
+  const passerelle = useCompteurPasserelle();
   // Contrôle : cas en retard, ou remboursements que le client dit ne pas avoir reçus
   const controleUrgents = ((controle.data?.cas || []) as any[]).filter((c) => c.en_retard || c.cas === 'non_recu').length;
   const compteurs = {
@@ -23,9 +24,10 @@ export function Menu({ onNaviguer, onDeconnexion }: { onNaviguer?: () => void; o
     partenaires: partenaires.data?.total || 0,
     paiements: paiements.data?.total || 0,
     collectes: Number(commission.data?.totaux?.nb_a_verifier) || 0,
+    passerelle: passerelle.data?.total || 0,
   };
   // Pastilles rouges : un client ou une compagnie attend une vérification
-  const rouges = new Set(['paiements', 'controle']);
+  const rouges = new Set(['paiements', 'controle', 'passerelle']);
   const sections = menuDe(utilisateur?.role);
   const nom = `${utilisateur?.prenom || ''} ${utilisateur?.nom || ''}`.trim();
   const sousTitre = utilisateur?.role === 3 ? 'Administration' : utilisateur?.compagnie?.nom || 'Ma compagnie';

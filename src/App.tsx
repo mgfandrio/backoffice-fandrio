@@ -27,6 +27,7 @@ const Portefeuille = lazy(() => import('@/pages/compagnie/Portefeuille'));
 const Factures = lazy(() => import('@/pages/compagnie/Factures'));
 const Remboursements = lazy(() => import('@/pages/compagnie/Remboursements'));
 const Paiements = lazy(() => import('@/pages/compagnie/Paiements'));
+const PaiementsDirects = lazy(() => import('@/pages/compagnie/PaiementsDirects'));
 const PaiementsAVerifier = lazy(() => import('@/pages/compagnie/PaiementsAVerifier'));
 const Parametres = lazy(() => import('@/pages/compagnie/Parametres'));
 const Partenaires = lazy(() => import('@/pages/compagnie/Partenaires'));
@@ -40,6 +41,8 @@ const ChiffreAffairesPlateforme = lazy(() => import('@/pages/systeme/ChiffreAffa
 const ControlePaiements = lazy(() => import('@/pages/systeme/ControlePaiements'));
 const Collectes = lazy(() => import('@/pages/systeme/Collectes'));
 const ComptesFandrio = lazy(() => import('@/pages/systeme/ComptesFandrio'));
+const PaiementDirect = lazy(() => import('@/pages/systeme/PaiementDirect'));
+const EncaissementsDirects = lazy(() => import('@/pages/systeme/EncaissementsDirects'));
 const DemandesPartenaires = lazy(() => import('@/pages/systeme/DemandesPartenaires'));
 const Notifications = lazy(() => import('@/pages/commun/Notifications'));
 const Profil = lazy(() => import('@/pages/commun/Profil'));
@@ -176,6 +179,7 @@ function RoutesCompagnie() {
       <Route path="factures" element={<Factures />} />
       <Route path="remboursements" element={<Remboursements />} />
       <Route path="paiements" element={<Paiements />} />
+      <Route path="paiements-directs" element={<PaiementsDirects />} />
       <Route path="parametres" element={<Parametres />} />
       <Route path="partenaires" element={<Partenaires />} />
       <Route path="equipe" element={<Equipe />} />
@@ -197,6 +201,8 @@ function RoutesSysteme() {
       <Route path="commissions" element={<Navigate to="/systeme/chiffre-affaires" replace />} />
       <Route path="collectes" element={<Collectes />} />
       <Route path="comptes-fandrio" element={<ComptesFandrio />} />
+      <Route path="paiement-direct" element={<PaiementDirect />} />
+      <Route path="encaissements-directs" element={<EncaissementsDirects />} />
       <Route path="partenaires" element={<DemandesPartenaires />} />
       {enAttente(MENU_SYSTEME, '/systeme')}
       <Route path="*" element={<Introuvable />} />
