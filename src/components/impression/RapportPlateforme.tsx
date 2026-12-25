@@ -25,7 +25,7 @@ export function ImpressionRapportPlateforme({ rapport, onTermine }: { rapport: D
   const t = rapport.resume.totaux;
   const th = 'border-b border-black px-2 py-1.5 text-left text-[11px] font-bold uppercase';
   const td = 'border-b border-gray-300 px-2 py-1.5 text-[12px]';
-  const actives = (rapport.resume.par_compagnie || []).filter((c: any) => c.en_ligne + c.guichet > 0 || c.a_encaisser > 0);
+  const actives = (rapport.resume.par_compagnie || []).filter((c: any) => c.en_ligne + c.guichet > 0);
 
   return createPortal(
     <div id="zone-impression">
@@ -43,9 +43,7 @@ export function ImpressionRapportPlateforme({ rapport, onTermine }: { rapport: D
           <tbody>
             {[
               ['Ventes en ligne', ariary(t.en_ligne)],
-              [`Commission FANDRIO (${rapport.resume.taux_commission} %)`, ariary(t.commission), true],
-              ['Commission encaissée sur la période', ariary(t.encaisse)],
-              ['Reste à encaisser (toutes périodes)', `${ariary(t.a_encaisser)}${t.en_retard ? ` (dont ${ariary(t.en_retard)} en retard)` : ''}`],
+              [`Commission FANDRIO (${rapport.resume.taux_commission} %, gardée au paiement)`, ariary(t.commission), true],
               ['Ventes au guichet (pour information)', ariary(t.guichet)],
             ].map(([l, v, g]) => (
               <tr key={String(l)} className={g ? 'font-bold' : ''}>
@@ -64,17 +62,15 @@ export function ImpressionRapportPlateforme({ rapport, onTermine }: { rapport: D
               <th className={`${th} text-right`}>En ligne</th>
               <th className={`${th} text-right`}>Guichet</th>
               <th className={`${th} text-right`}>Commission</th>
-              <th className={`${th} text-right`}>À encaisser</th>
             </tr>
           </thead>
           <tbody>
             {actives.map((c: any) => (
               <tr key={c.comp_id}>
-                <td className={td}>{c.nom}{c.suspendu ? ' (suspendue)' : ''}</td>
+                <td className={td}>{c.nom}</td>
                 <td className={`${td} text-right tabular-nums`}>{ariary(c.en_ligne)}</td>
                 <td className={`${td} text-right tabular-nums`}>{ariary(c.guichet)}</td>
                 <td className={`${td} text-right font-bold tabular-nums`}>{ariary(c.commission)}</td>
-                <td className={`${td} text-right tabular-nums`}>{c.a_encaisser ? ariary(c.a_encaisser) : '—'}</td>
               </tr>
             ))}
           </tbody>

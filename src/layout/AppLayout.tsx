@@ -34,7 +34,7 @@ export function AppLayout() {
     // Seuls les écrans affichés sont relus (requêtes actives) : la liste peut être large sans coût
     for (const cle of [
       'notifications', 'paiements', 'suivi', 'planning', 'versements', 'systeme', 'remboursements', 'reservations',
-      'ma-collecte', 'portefeuille', 'embarquement', 'restes', 'caisse', 'compagnie', 'voyage', 'voyages',
+      'embarquement', 'reversements', 'restes', 'caisse', 'compagnie', 'voyage', 'voyages',
       'guichet', 'tableau-bord-financier', 'tableau-bord-exploitation', 'chiffre-affaires', 'factures',
     ]) {
       queryClient.invalidateQueries({ queryKey: [cle] });

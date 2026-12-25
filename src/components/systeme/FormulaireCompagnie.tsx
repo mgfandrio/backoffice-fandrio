@@ -7,7 +7,6 @@ import { Bouton, Champ, Dialogue, Selecteur, Squelette, Tiroir } from '@/compone
 
 import { MESSAGE_TELEPHONE, saisirTelephone, telephoneValide } from '../../utils/telephone';
 import { emailValide, MESSAGE_EMAIL, nomValide, saisirNom } from '@/utils/saisie';
-import { libelleSeuil, optionsSeuil } from '@/utils/systeme';
 /**
  * Créer une compagnie (identité, activité, partenaires, administrateur) ou la
  * modifier (identité et activité). Mêmes règles que le formulaire mobile.
@@ -22,7 +21,6 @@ const VIDE = {
   nif: '',
   stat: '',
   localisation: '',
-  seuilVoyages: '5',
   adminPrenom: '',
   adminNom: '',
   adminEmail: '',
@@ -71,7 +69,7 @@ export function FormulaireCompagnie({ ouvert, compagnieId, onFermer, onEnregistr
   useEffect(() => {
     const c = existante.data;
     if (!ouvert || !edition || !c) return;
-    setF({ ...VIDE, nom: c.nom || '', description: c.description || '', telephone: c.telephone || '', email: c.email || '', adresse: c.adresse || '', nif: c.nif || '', stat: c.stat || '', localisation: c.localisation?.id ? String(c.localisation.id) : '', seuilVoyages: String(c.seuil_voyages || 5) });
+    setF({ ...VIDE, nom: c.nom || '', description: c.description || '', telephone: c.telephone || '', email: c.email || '', adresse: c.adresse || '', nif: c.nif || '', stat: c.stat || '', localisation: c.localisation?.id ? String(c.localisation.id) : '' });
     setDesservies((c.provinces_desservies || []).map((p: any) => Number(p.id)));
     setModes((c.modes_paiement_acceptes || []).map((m: any) => ({ id: m.id, numero: m.numero || '', titulaire: m.titulaire || '' })));
   }, [existante.data, ouvert, edition]);
@@ -130,7 +128,6 @@ export function FormulaireCompagnie({ ouvert, compagnieId, onFermer, onEnregistr
       comp_stat: f.stat.trim(),
       comp_localisation: Number(f.localisation),
       provinces_desservies: desservies,
-      comm_seuil_voyages: Number(f.seuilVoyages),
     };
     setEnvoi(true);
     try {
@@ -239,13 +236,6 @@ export function FormulaireCompagnie({ ouvert, compagnieId, onFermer, onEnregistr
               {(provinces.data || []).map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.nom}
-                </option>
-              ))}
-            </Selecteur>
-            <Selecteur libelle="Versement de la commission" value={f.seuilVoyages} onChange={(e) => maj({ seuilVoyages: e.target.value })}>
-              {optionsSeuil(Number(f.seuilVoyages)).map((n) => (
-                <option key={n} value={n}>
-                  {libelleSeuil(n)}
                 </option>
               ))}
             </Selecteur>

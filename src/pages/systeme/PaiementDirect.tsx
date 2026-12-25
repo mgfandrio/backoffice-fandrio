@@ -8,14 +8,13 @@ import type { Tonalite } from '@/components/ui';
 import { MESSAGE_TELEPHONE, saisirTelephone, telephoneValide } from '@/utils/telephone';
 
 /**
- * Paiement direct (admin système) : pour chaque opérateur, comment les clients paient.
- * - Référence SMS : fonctionnement actuel, la compagnie vérifie la référence ;
- * - Simulation : essais complets sans argent (aucun opérateur appelé) ;
- * - API de l'opérateur : l'argent arrive sur le compte marchand FANDRIO, qui garde
- *   sa commission et reverse le reste à la compagnie chez le même opérateur.
+ * Opérateurs de paiement (admin système) : pour chaque opérateur, proposé ou non aux
+ * clients, et comment : simulation (essais sans argent) ou API réelle de l'opérateur.
+ * L'argent arrive sur le compte marchand FANDRIO, qui garde sa commission (5 %) et
+ * reverse le reste à la compagnie chez le même opérateur.
  */
 
-type Pilote = 'manuel' | 'simulation' | 'api';
+type Pilote = 'simulation' | 'api';
 interface Reglage {
   type_paie_id: number;
   operateur: string;
@@ -28,6 +27,7 @@ interface Reglage {
   api_prete: boolean;
 }
 interface Saisie {
+  actif: boolean;
   pilote: Pilote;
   environnement: 'test' | 'reel';
   marchand_numero: string;
@@ -36,15 +36,16 @@ interface Saisie {
 }
 
 const ETAT: Record<string, { libelle: string; ton: Tonalite }> = {
-  manuel: { libelle: 'Référence SMS (actuel)', ton: 'neutre' },
+  inactif: { libelle: 'Non proposé aux clients', ton: 'neutre' },
   simulation: { libelle: 'Simulation, sans argent', ton: 'alerte' },
   api_test: { libelle: 'API, essais de l’opérateur', ton: 'info' },
   api_reel: { libelle: 'Argent réel', ton: 'succes' },
 };
-const etatDe = (pilote: Pilote, actif: boolean, env: string) => (!actif || pilote === 'manuel' ? ETAT.manuel : pilote === 'simulation' ? ETAT.simulation : env === 'reel' ? ETAT.api_reel : ETAT.api_test);
+const etatDe = (pilote: Pilote, actif: boolean, env: string) => (!actif ? ETAT.inactif : pilote === 'simulation' ? ETAT.simulation : env === 'reel' ? ETAT.api_reel : ETAT.api_test);
 
 const saisieDe = (r: Reglage): Saisie => ({
-  pilote: r.actif ? r.pilote : 'manuel',
+  actif: !!r.actif,
+  pilote: r.pilote === 'api' ? 'api' : 'simulation',
   environnement: r.environnement,
   marchand_numero: r.marchand_numero || '',
   marchand_nom: r.marchand_nom || '',
@@ -63,10 +64,10 @@ export default function PaiementDirect() {
         <Info className="mt-0.5 h-5 w-5 flex-none" aria-hidden />
         <div className="text-[14px] font-semibold leading-relaxed">
           <p className="m-0">
-            Choisissez, pour chaque opérateur, comment les clients paient. Avec le <b>paiement direct</b>, le client valide sur son téléphone, l’argent arrive sur le compte
-            marchand FANDRIO, FANDRIO garde sa commission et envoie aussitôt le reste à la compagnie, chez le même opérateur.
+            Choisissez, pour chaque opérateur, s’il est proposé aux clients. Le client valide le paiement sur son téléphone, l’argent arrive sur le compte marchand
+            FANDRIO, FANDRIO garde sa commission de 5 % et envoie aussitôt le reste à la compagnie, chez le même opérateur.
           </p>
-          <p className="m-0 mt-2">Tant qu’un opérateur reste sur « Référence SMS », rien ne change pour les clients ni pour les compagnies.</p>
+          <p className="m-0 mt-2">Un opérateur non proposé n’apparaît pas dans l’application : les clients choisissent un autre opérateur.</p>
         </div>
       </div>
 
@@ -103,11 +104,11 @@ function CarteOperateur({ reglage }: { reglage: Reglage }) {
   const initial = JSON.stringify(saisieDe(reglage));
   const modifie = JSON.stringify(s) !== initial;
   const maj = (x: Partial<Saisie>) => setS((v) => ({ ...v, ...x }));
-  const etat = etatDe(reglage.actif ? reglage.pilote : 'manuel', reglage.actif, reglage.environnement);
-  const passeEnReel = s.pilote === 'api' && s.environnement === 'reel' && !(reglage.actif && reglage.pilote === 'api' && reglage.environnement === 'reel');
+  const etat = etatDe(reglage.pilote, reglage.actif, reglage.environnement);
+  const passeEnReel = s.actif && s.pilote === 'api' && s.environnement === 'reel' && !(reglage.actif && reglage.pilote === 'api' && reglage.environnement === 'reel');
 
   const valider = () => {
-    if (s.pilote === 'api' && !telephoneValide(s.marchand_numero)) {
+    if (s.actif && s.pilote === 'api' && !telephoneValide(s.marchand_numero)) {
       setErreurs({ marchand_numero: s.marchand_numero ? MESSAGE_TELEPHONE : 'Indiquez le numéro du compte marchand FANDRIO.' });
       return;
     }
@@ -126,7 +127,7 @@ function CarteOperateur({ reglage }: { reglage: Reglage }) {
     try {
       await api.put(`/api/admin/passerelles/${reglage.type_paie_id}`, {
         pilote: s.pilote,
-        actif: s.pilote !== 'manuel',
+        actif: s.actif,
         environnement: s.pilote === 'api' ? s.environnement : 'test',
         marchand_numero: s.marchand_numero || null,
         marchand_nom: s.marchand_nom.trim() || null,
@@ -136,9 +137,9 @@ function CarteOperateur({ reglage }: { reglage: Reglage }) {
       setMessage({
         titre: 'Réglage enregistré',
         texte:
-          s.pilote === 'manuel'
-            ? `${reglage.operateur} : les clients paient avec la référence SMS, vérifiée par la compagnie.`
-            : `${reglage.operateur} : les clients des compagnies qui ont un numéro ${reglage.operateur} paient maintenant directement dans l’application.`,
+          !s.actif
+            ? `${reglage.operateur} n’est plus proposé aux clients dans l’application.`
+            : `${reglage.operateur} : les clients des compagnies qui ont un numéro ${reglage.operateur} peuvent payer par cet opérateur dans l’application.`,
       });
     } catch (e) {
       const champs = champsErreurs(e);
@@ -149,7 +150,7 @@ function CarteOperateur({ reglage }: { reglage: Reglage }) {
   };
 
   return (
-    <Carte className={`flex flex-col gap-4 p-5 ${reglage.actif && reglage.pilote !== 'manuel' ? 'border-ocean-800 ring-2 ring-ocean-50' : ''}`}>
+    <Carte className={`flex flex-col gap-4 p-5 ${reglage.actif ? 'border-ocean-800 ring-2 ring-ocean-50' : ''}`}>
       <div className="flex flex-wrap items-center gap-3">
         <span className="flex h-11 w-11 flex-none items-center justify-center rounded-xl bg-ocean-50 text-ocean-800">
           <Smartphone className="h-5 w-5" aria-hidden />
@@ -159,14 +160,17 @@ function CarteOperateur({ reglage }: { reglage: Reglage }) {
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <Selecteur libelle="Comment les clients paient" value={s.pilote} onChange={(e) => maj({ pilote: e.target.value as Pilote })}>
-          <option value="manuel">Référence SMS vérifiée par la compagnie</option>
-          <option value="simulation">Paiement direct : simulation (essais sans argent)</option>
+        <Selecteur libelle="Proposé aux clients" value={s.actif ? 'oui' : 'non'} onChange={(e) => maj({ actif: e.target.value === 'oui' })}>
+          <option value="oui">Oui, activé</option>
+          <option value="non">Non, désactivé</option>
+        </Selecteur>
+        <Selecteur libelle="Mode de paiement" value={s.pilote} onChange={(e) => maj({ pilote: e.target.value as Pilote })}>
+          <option value="simulation">Simulation (essais sans argent)</option>
           <option value="api" disabled={!reglage.api_prete}>
-            Paiement direct : API de l’opérateur{reglage.api_prete ? '' : ' (pas encore branchée)'}
+            API réelle de l’opérateur{reglage.api_prete ? '' : ' (pas encore branchée)'}
           </option>
         </Selecteur>
-        {s.pilote !== 'manuel' && (
+        {s.actif && (
           <Selecteur
             libelle="Temps laissé au client pour valider"
             value={s.delai_minutes}
@@ -182,7 +186,7 @@ function CarteOperateur({ reglage }: { reglage: Reglage }) {
         )}
       </div>
 
-      {s.pilote === 'api' && (
+      {s.actif && s.pilote === 'api' && (
         <div className="grid gap-3 sm:grid-cols-2">
           <Selecteur libelle="Argent" value={s.environnement} onChange={(e) => maj({ environnement: e.target.value as 'test' | 'reel' })}>
             <option value="test">Essais de l’opérateur (faux argent)</option>

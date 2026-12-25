@@ -1,6 +1,6 @@
 /**
  * Export Excel (.xlsx) du chiffre d'affaires de la plateforme (admin système) :
- * résumé, par compagnie, ventes en ligne, collectes encaissées, moyens de paiement.
+ * résumé, par compagnie, ventes en ligne, moyens de paiement.
  * ExcelJS est chargé à la demande.
  */
 
@@ -18,7 +18,7 @@ const dateExcel = (v?: string | null) => {
 export interface DonneesExportPlateforme {
   filtres: string;
   resume: any; // réponse de /admin/chiffre-affaires
-  detail: { ventes: any[]; collectes: any[] }; // réponse de /admin/chiffre-affaires/ventes
+  detail: { ventes: any[] }; // réponse de /admin/chiffre-affaires/ventes
 }
 
 export async function exporterPlateforme(d: DonneesExportPlateforme): Promise<void> {
@@ -61,10 +61,7 @@ export async function exporterPlateforme(d: DonneesExportPlateforme): Promise<vo
     if (gras) row.font = { bold: true };
   };
   ligne('Ventes en ligne', t.en_ligne);
-  ligne(`Commission FANDRIO (${d.resume.taux_commission} % des ventes en ligne)`, t.commission, true);
-  ligne('Commission encaissée sur la période (collectes payées)', t.encaisse);
-  ligne('Reste à encaisser (toutes périodes)', t.a_encaisser);
-  ligne('dont en retard', t.en_retard);
+  ligne(`Commission FANDRIO (${d.resume.taux_commission} % des ventes en ligne, gardée au paiement)`, t.commission, true);
   res.addRow([]);
   ligne('Ventes au guichet (sans commission, pour information)', t.guichet);
   res.addRow(['Billets vendus en ligne', t.billets_en_ligne]);
@@ -79,12 +76,10 @@ export async function exporterPlateforme(d: DonneesExportPlateforme): Promise<vo
       { titre: 'Ventes en ligne', cle: 'en_ligne', largeur: 18, ar: true },
       { titre: 'Ventes guichet', cle: 'guichet', largeur: 18, ar: true },
       { titre: 'Commission', cle: 'commission', largeur: 16, ar: true },
-      { titre: 'À encaisser', cle: 'a_encaisser', largeur: 16, ar: true },
-      { titre: 'dont en retard', cle: 'en_retard', largeur: 16, ar: true },
       { titre: 'État', cle: 'etat', largeur: 14 },
     ],
-    pc.map((c) => ({ ...c, etat: c.statut === 2 ? 'Inactive' : c.suspendu ? 'Suspendue' : 'Active' })),
-    { nom: 'Total', en_ligne: t.en_ligne, guichet: t.guichet, commission: t.commission, a_encaisser: t.a_encaisser, en_retard: t.en_retard }
+    pc.map((c) => ({ ...c, etat: c.statut === 2 ? 'Inactive' : 'Active' })),
+    { nom: 'Total', en_ligne: t.en_ligne, guichet: t.guichet, commission: t.commission }
   );
 
   // ── Ventes en ligne (une ligne par réservation) ──
@@ -104,22 +99,6 @@ export async function exporterPlateforme(d: DonneesExportPlateforme): Promise<vo
     ],
     v,
     { date: 'Total', billets: v.reduce((s, x) => s + x.billets, 0), montant: v.reduce((s, x) => s + x.montant, 0), commission: v.reduce((s, x) => s + x.commission, 0) }
-  );
-
-  // ── Collectes encaissées ──
-  const co = d.detail.collectes;
-  onglet(
-    'Collectes encaissées',
-    [
-      { titre: 'Payée le', cle: 'payee_le', largeur: 17, date: true },
-      { titre: 'Compagnie', cle: 'compagnie', largeur: 24 },
-      { titre: 'Période', cle: 'periode', largeur: 26 },
-      { titre: 'Ventes de la période', cle: 'ventes', largeur: 20, ar: true },
-      { titre: 'Commission', cle: 'commission', largeur: 16, ar: true },
-      { titre: 'Versement', cle: 'mode', largeur: 30 },
-    ],
-    co,
-    co.length ? { payee_le: 'Total', ventes: co.reduce((s, x) => s + x.ventes, 0), commission: co.reduce((s, x) => s + x.commission, 0) } : undefined
   );
 
   // ── Moyens de paiement ──

@@ -1,7 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import { LogOut } from 'lucide-react';
 import { useAuth } from '@/auth/AuthContext';
-import { useCompteurControle, useCompteurPartenaires, useCompteurPasserelle, useCompteursCompagnie, useVueGlobaleCommission } from '@/api/requetes';
+import { useCompteurControle, useCompteurPartenaires, useCompteurPasserelle, useCompteursCompagnie } from '@/api/requetes';
 import { menuDe } from '@/navigation/menus';
 import { initiales } from '@/utils/format';
 import logoFandrio from '@/assets/logo-fandrio.png';
@@ -9,10 +9,9 @@ import logoFandrio from '@/assets/logo-fandrio.png';
 /** Menu latéral bleu marine, selon le rôle (maquette « Back-office web »). */
 export function Menu({ onNaviguer, onDeconnexion }: { onNaviguer?: () => void; onDeconnexion: () => void }) {
   const { utilisateur } = useAuth();
-  const { suivi, planning, versements, paiements } = useCompteursCompagnie();
+  const { suivi, planning, versements } = useCompteursCompagnie();
   const controle = useCompteurControle();
   const partenaires = useCompteurPartenaires();
-  const commission = useVueGlobaleCommission();
   const passerelle = useCompteurPasserelle();
   // Contrôle : cas en retard, ou remboursements que le client dit ne pas avoir reçus
   const controleUrgents = ((controle.data?.cas || []) as any[]).filter((c) => c.en_retard || c.cas === 'non_recu').length;
@@ -22,12 +21,10 @@ export function Menu({ onNaviguer, onDeconnexion }: { onNaviguer?: () => void; o
     controle: controleUrgents,
     versements: versements.data?.retard || 0,
     partenaires: partenaires.data?.total || 0,
-    paiements: paiements.data?.total || 0,
-    collectes: Number(commission.data?.totaux?.nb_a_verifier) || 0,
     passerelle: passerelle.data?.total || 0,
   };
-  // Pastilles rouges : un client ou une compagnie attend une vérification
-  const rouges = new Set(['paiements', 'controle', 'passerelle']);
+  // Pastilles rouges : un client ou une compagnie attend une action
+  const rouges = new Set(['controle', 'passerelle']);
   const sections = menuDe(utilisateur?.role);
   const nom = `${utilisateur?.prenom || ''} ${utilisateur?.nom || ''}`.trim();
   const sousTitre = utilisateur?.role === 3 ? 'Administration' : utilisateur?.compagnie?.nom || 'Ma compagnie';

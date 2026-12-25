@@ -1,7 +1,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Banknote, Camera, CheckCheck, CheckCircle2, CircleX, Navigation, ScanLine, ShieldCheck, Users } from 'lucide-react';
+import { AlertTriangle, Banknote, Camera, CheckCheck, CheckCircle2, CircleX, Navigation, ScanLine, Users } from 'lucide-react';
 import { api, ErreurApi, messageErreur } from '@/api/client';
 import { obtenir } from '@/api/requetes';
 import { Bouton, Carte, Dialogue, Erreur, Pastille, Squelette, Vide } from '@/components/ui';
@@ -25,17 +25,13 @@ interface Resultat {
   autreVoyageId?: number;
   /** Billet payé à moitié : reste à encaisser avant de monter. */
   reste?: { resId: number; montant: number };
-  /** Paiement mobile money pas encore vérifié par la compagnie. */
-  aVerifier?: { resId: number; reference: string; operateur?: string; montant: number };
   /** Texte lu, pour relancer la lecture après le règlement. */
   relire?: string;
 }
 interface Reglement {
-  type: 'reste' | 'paiement';
+  type: 'reste';
   resId: number;
   montant: number;
-  reference?: string;
-  operateur?: string;
   relire?: string;
   qui?: string;
 }
@@ -244,20 +240,6 @@ export default function Embarquement() {
       setPresents(restants.map((v: any) => Number(v.id)));
       setResultat({ ton: 'confirmer', titre: `Billet valide · ${restants.length} voyageurs`, detail: 'Décochez les absents, puis appuyez sur Entrée ou sur « Mettre à bord ».', billet });
     } catch (e) {
-      // Paiement envoyé par le client mais pas encore vérifié : vérification sur place
-      if (e instanceof ErreurApi && e.status === 409 && e.corps?.validation === 'a_verifier') {
-        const d = e.corps?.data || {};
-        sons.attention();
-        setResultat({
-          ton: 'attention',
-          titre: 'Paiement à vérifier',
-          detail: 'Comparez la référence ci-dessous avec le SMS reçu sur le téléphone de la compagnie. Si elle correspond, confirmez le paiement : le billet sera relu tout seul.',
-          aVerifier: { resId: Number(d.res_id), reference: String(d.reference || ''), operateur: d.operateur || undefined, montant: Number(d.montant_attendu) || 0 },
-          relire: t,
-        });
-        noter(d.res_numero || (t.length > 24 ? 'QR code' : t), 'Paiement à vérifier', 'attention');
-        return;
-      }
       sons.refus();
       const m = e instanceof ErreurApi ? e.message : messageErreur(e);
       setResultat({ ton: 'refus', titre: 'Billet refusé', detail: m });
@@ -309,17 +291,15 @@ export default function Embarquement() {
     }
   };
 
-  /** « Marquer comme payé » (reste encaissé) ou « Confirmer le paiement » (référence vérifiée), puis relecture du billet. */
+  /** « Marquer comme payé » (reste encaissé), puis relecture du billet. */
   const regler = async () => {
     const r = reglement;
     if (!r) return;
     setEnvoi(true);
     try {
-      const reponse =
-        r.type === 'reste' ? await api.post(`/api/adminCompagnie/reservations/${r.resId}/regler-reste`) : await api.post(`/api/adminCompagnie/paiements/${r.resId}/confirmer`);
+      const reponse = await api.post(`/api/adminCompagnie/reservations/${r.resId}/regler-reste`);
       setReglement(null);
       actualiser();
-      queryClient.invalidateQueries({ queryKey: ['paiements'] });
       queryClient.invalidateQueries({ queryKey: ['restes'] });
       queryClient.invalidateQueries({ queryKey: ['caisse'] });
       if (r.relire) {
@@ -327,7 +307,7 @@ export default function Embarquement() {
         await lire(r.relire);
       } else {
         sons.ok();
-        setMessage({ titre: r.type === 'reste' ? 'Billet entièrement payé' : 'Paiement confirmé', texte: reponse.data?.message || 'C’est enregistré. Vous pouvez faire monter le voyageur.' });
+        setMessage({ titre: 'Billet entièrement payé', texte: reponse.data?.message || 'C’est enregistré. Vous pouvez faire monter le voyageur.' });
       }
     } catch (e) {
       setReglement(null);
@@ -495,32 +475,6 @@ export default function Embarquement() {
                     </Bouton>
                   </div>
                 )}
-                {resultat.aVerifier && (
-                  <div className="flex flex-col gap-3 rounded-xl border-2 border-alerte-vif bg-white p-4">
-                    <span className="text-[13px] font-bold text-encre-douce">
-                      Référence {resultat.aVerifier.operateur ? `${resultat.aVerifier.operateur} ` : ''}envoyée par le client
-                    </span>
-                    <b className="break-all text-[30px] leading-none tracking-wide tabular-nums text-encre">{resultat.aVerifier.reference || '—'}</b>
-                    <span className="text-[15px] font-bold text-encre">Montant attendu : {ariary(resultat.aVerifier.montant)}</span>
-                    <Bouton
-                      variante="succes"
-                      icone={ShieldCheck}
-                      className="h-12"
-                      onClick={() =>
-                        setReglement({
-                          type: 'paiement',
-                          resId: resultat.aVerifier!.resId,
-                          montant: resultat.aVerifier!.montant,
-                          reference: resultat.aVerifier!.reference,
-                          operateur: resultat.aVerifier!.operateur,
-                          relire: resultat.relire,
-                        })
-                      }
-                    >
-                      Confirmer le paiement
-                    </Bouton>
-                  </div>
-                )}
                 {resultat.autreVoyageId && (
                   <Bouton variante="secondaire" onClick={() => choisirVoyage(resultat.autreVoyageId!)}>
                     Passer à ce départ
@@ -673,15 +627,13 @@ export default function Embarquement() {
       </Dialogue>
       <Dialogue
         ouvert={!!reglement}
-        titre={reglement?.type === 'paiement' ? 'La référence correspond au SMS ?' : `Avez-vous encaissé ${ariary(reglement?.montant)} ?`}
-        confirmer={reglement?.type === 'paiement' ? 'Oui, confirmer le paiement' : 'Oui, marquer comme payé'}
+        titre={`Avez-vous encaissé ${ariary(reglement?.montant)} ?`}
+        confirmer="Oui, marquer comme payé"
         chargement={envoi}
         onConfirmer={regler}
         onFermer={() => setReglement(null)}
       >
-        {reglement?.type === 'paiement'
-          ? `Référence ${reglement.reference || ''}${reglement.operateur ? ` (${reglement.operateur})` : ''}, montant attendu ${ariary(reglement.montant)}. Confirmez seulement si vous avez bien reçu ce SMS : le client recevra son billet.`
-          : `${reglement?.qui ? `${reglement.qui} : ` : ''}le billet sera entièrement payé et l’argent compté dans la caisse du guichet. Ensuite, le voyageur pourra monter.`}
+        {`${reglement?.qui ? `${reglement.qui} : ` : ''}le billet sera entièrement payé et l’argent compté dans la caisse du guichet. Ensuite, le voyageur pourra monter.`}
       </Dialogue>
       <Dialogue ouvert={!!message} titre={message?.titre || ''} onFermer={() => setMessage(null)}>
         {message?.texte}

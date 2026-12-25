@@ -23,12 +23,10 @@ const Chauffeurs = lazy(() => import('@/pages/compagnie/Chauffeurs'));
 const Vehicules = lazy(() => import('@/pages/compagnie/Vehicules'));
 const Trajets = lazy(() => import('@/pages/compagnie/Trajets'));
 const ChiffreAffaires = lazy(() => import('@/pages/compagnie/ChiffreAffaires'));
-const Portefeuille = lazy(() => import('@/pages/compagnie/Portefeuille'));
 const Factures = lazy(() => import('@/pages/compagnie/Factures'));
 const Remboursements = lazy(() => import('@/pages/compagnie/Remboursements'));
 const Paiements = lazy(() => import('@/pages/compagnie/Paiements'));
 const PaiementsDirects = lazy(() => import('@/pages/compagnie/PaiementsDirects'));
-const PaiementsAVerifier = lazy(() => import('@/pages/compagnie/PaiementsAVerifier'));
 const Parametres = lazy(() => import('@/pages/compagnie/Parametres'));
 const Partenaires = lazy(() => import('@/pages/compagnie/Partenaires'));
 const Equipe = lazy(() => import('@/pages/compagnie/Equipe'));
@@ -39,8 +37,6 @@ const Compagnies = lazy(() => import('@/pages/systeme/Compagnies'));
 const Provinces = lazy(() => import('@/pages/systeme/Provinces'));
 const ChiffreAffairesPlateforme = lazy(() => import('@/pages/systeme/ChiffreAffaires'));
 const ControlePaiements = lazy(() => import('@/pages/systeme/ControlePaiements'));
-const Collectes = lazy(() => import('@/pages/systeme/Collectes'));
-const ComptesFandrio = lazy(() => import('@/pages/systeme/ComptesFandrio'));
 const PaiementDirect = lazy(() => import('@/pages/systeme/PaiementDirect'));
 const EncaissementsDirects = lazy(() => import('@/pages/systeme/EncaissementsDirects'));
 const DemandesPartenaires = lazy(() => import('@/pages/systeme/DemandesPartenaires'));
@@ -162,7 +158,6 @@ export default function App() {
 function RoutesCompagnie() {
   return (
     <Routes>
-      <Route path="paiements-a-verifier" element={<PaiementsAVerifier />} />
       <Route path="guichet" element={<Guichet />} />
       <Route path="caisse" element={<Caisse />} />
       <Route path="versements" element={<Versements />} />
@@ -175,7 +170,6 @@ function RoutesCompagnie() {
       <Route path="vehicules" element={<Vehicules />} />
       <Route path="trajets" element={<Trajets />} />
       <Route path="chiffre-affaires" element={<ChiffreAffaires />} />
-      <Route path="portefeuille" element={<Portefeuille />} />
       <Route path="factures" element={<Factures />} />
       <Route path="remboursements" element={<Remboursements />} />
       <Route path="paiements" element={<Paiements />} />
@@ -199,8 +193,6 @@ function RoutesSysteme() {
       <Route path="controle-paiements" element={<ControlePaiements />} />
       {/* Ancien écran « Commissions », remplacé par le chiffre d'affaires */}
       <Route path="commissions" element={<Navigate to="/systeme/chiffre-affaires" replace />} />
-      <Route path="collectes" element={<Collectes />} />
-      <Route path="comptes-fandrio" element={<ComptesFandrio />} />
       <Route path="paiement-direct" element={<PaiementDirect />} />
       <Route path="encaissements-directs" element={<EncaissementsDirects />} />
       <Route path="partenaires" element={<DemandesPartenaires />} />

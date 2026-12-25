@@ -47,14 +47,7 @@ export function useCompteursCompagnie() {
     enabled: actif,
     refetchInterval: 5 * 60_000,
   });
-  // Paiements des clients à vérifier (pastille ROUGE, relue toutes les 30 s)
-  const paiements = useQuery({
-    queryKey: ['paiements', 'compteur'],
-    queryFn: async () => (await obtenir('/api/adminCompagnie/paiements/compteur')).data as { total: number; en_retard: number },
-    enabled: actif,
-    refetchInterval: 30_000,
-  });
-  return { suivi, planning, versements, paiements };
+  return { suivi, planning, versements };
 }
 
 /** Demandes de partenariat pas encore traitées (site public). */
@@ -65,17 +58,6 @@ export function useCompteurPartenaires() {
     queryFn: async () => ({ total: Number((await obtenir('/api/admin/partenaires', { statut: 1 })).data?.nouvelles) || 0 }),
     enabled: utilisateur?.role === 3,
     refetchInterval: 5 * 60_000,
-  });
-}
-
-/** Vue globale de la commission FANDRIO (admin système) : pastille « versements à vérifier ». */
-export function useVueGlobaleCommission() {
-  const { utilisateur } = useAuth();
-  return useQuery({
-    queryKey: ['systeme', 'commission', 'vue-globale'],
-    queryFn: async () => (await obtenir('/api/admin/commissions/vue-globale')).data,
-    enabled: utilisateur?.role === 3,
-    refetchInterval: 2 * 60_000,
   });
 }
 

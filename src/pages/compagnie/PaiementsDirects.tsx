@@ -9,8 +9,8 @@ import { Kpi, Panneau, Tableau } from '@/components/tableau';
 import { ariary, nombre } from '@/utils/format';
 
 /**
- * Paiements directs (admin compagnie) : quand un opérateur passe en paiement direct,
- * le client paie FANDRIO, qui garde sa commission et envoie aussitôt le reste à la
+ * Argent reçu de FANDRIO (admin compagnie) : le client paie dans l'application sur le
+ * compte marchand FANDRIO, qui garde sa commission (5 %) et envoie aussitôt le reste à la
  * compagnie sur son numéro du même opérateur. Ici : l'état de chaque opérateur,
  * la confirmation du numéro qui reçoit l'argent, et le relevé des sommes reçues.
  */
@@ -63,9 +63,9 @@ export default function PaiementsDirects() {
       <div className="flex gap-3 rounded-carte border border-ocean-100 bg-ocean-50 p-4 text-ocean-800">
         <Info className="mt-0.5 h-5 w-5 flex-none" aria-hidden />
         <p className="m-0 text-[14px] font-semibold leading-relaxed">
-          Avec le paiement direct, le client paie dans l’application sans envoyer de référence. FANDRIO reçoit l’argent, garde sa commission et vous envoie aussitôt le reste sur
-          votre numéro du même opérateur. Le billet est confirmé tout seul : vous n’avez rien à vérifier, et plus de commission à verser pour ces billets. Si vous
-          annulez un voyage, remboursez vos clients en entier dans « Remboursements » : FANDRIO vous rend alors sa commission.
+          Le client paie dans l’application. FANDRIO reçoit l’argent, garde sa commission de 5 % et vous envoie aussitôt le reste sur votre numéro du même opérateur.
+          Le billet est confirmé tout seul : vous n’avez rien à vérifier et aucune commission à verser. Si vous annulez un voyage, remboursez vos clients en entier dans
+          « Remboursements » : FANDRIO vous rend alors sa commission.
         </p>
       </div>
 
@@ -94,9 +94,9 @@ export default function PaiementsDirects() {
                 </div>
                 <div>
                   {!o.passerelle_active ? (
-                    <Pastille libelle="Référence SMS (à vérifier par vous)" tonalite="neutre" />
+                    <Pastille libelle="Opérateur pas encore proposé par FANDRIO" tonalite="neutre" />
                   ) : o.automatique ? (
-                    <Pastille libelle={o.reel ? 'Paiement direct actif' : 'Paiement direct en essai'} tonalite={o.reel ? 'succes' : 'alerte'} />
+                    <Pastille libelle={o.reel ? 'Paiement actif' : 'Paiement en essai'} tonalite={o.reel ? 'succes' : 'alerte'} />
                   ) : (
                     <Pastille libelle="Numéro à confirmer" tonalite="danger" />
                   )}
@@ -109,7 +109,7 @@ export default function PaiementsDirects() {
                   <div className="flex flex-col gap-2">
                     {aConfirmer && (
                       <span className="text-[12.5px] font-semibold text-danger">
-                        Confirmez ce numéro : tant qu’il ne l’est pas, vos clients {o.operateur} paient avec la référence SMS.
+                        Confirmez ce numéro : tant qu’il ne l’est pas, vos clients ne peuvent pas payer par {o.operateur}.
                       </span>
                     )}
                     <Bouton compact icone={ShieldCheck} variante={aConfirmer ? 'principal' : 'secondaire'} onClick={() => setConfirmer(o)}>
@@ -132,12 +132,12 @@ export default function PaiementsDirects() {
         </section>
       )}
 
-      <Panneau titre="Billets payés en direct" sousTitre="Ce que chaque client a payé, la commission gardée par FANDRIO et ce que vous avez reçu." sansMarge>
+      <Panneau titre="Billets payés dans l’application" sousTitre="Ce que chaque client a payé, la commission gardée par FANDRIO et ce que vous avez reçu." sansMarge>
         {q.isLoading ? (
           <div className="p-5"><Squelette className="h-32" /></div>
         ) : ventes.length === 0 ? (
-          <Vide icone={Smartphone} titre="Aucun paiement direct pour l’instant">
-            {actifs.length ? 'Les billets payés directement dans l’application apparaîtront ici.' : 'FANDRIO vous préviendra quand le paiement direct sera ouvert pour vos opérateurs.'}
+          <Vide icone={Smartphone} titre="Aucun billet payé dans l’application pour l’instant">
+            {actifs.length ? 'Les billets payés directement dans l’application apparaîtront ici.' : 'Ajoutez vos numéros dans « Modes de paiement » et confirmez-les ici : vos clients pourront alors payer dans l’application.'}
           </Vide>
         ) : (
           <Tableau

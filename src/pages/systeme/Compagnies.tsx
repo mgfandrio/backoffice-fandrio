@@ -1,18 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Building2, Pencil, Plus, Power, Search } from 'lucide-react';
+import { Building2, Pencil, Plus, Power, Search } from 'lucide-react';
 import { api, messageErreur } from '@/api/client';
 import { obtenir } from '@/api/requetes';
 import { avis, Bouton, Carte, Dialogue, Erreur, Pastille, Selecteur, Squelette, Tiroir, Vide } from '@/components/ui';
 import { Kpi, Tableau } from '@/components/tableau';
 import { FormulaireCompagnie } from '@/components/systeme/FormulaireCompagnie';
 import { MotDePasseProvisoire } from '@/components/systeme/MotDePasseProvisoire';
-import { DetailCollecte } from './Collectes';
-import { ariary, initiales, nombre, pluriel } from '@/utils/format';
-import { etatCollecte, etatCompagnie, libelleSeuil, optionsSeuil } from '@/utils/systeme';
+import { ariary, initiales, nombre } from '@/utils/format';
+import { etatCompagnie, libelleMois } from '@/utils/systeme';
 
-import { JournalCommission, ProgressionTranche } from '@/components/commission/Commission';
 /** Compagnies : liste, création (avec partenaires), fiche, options, activation. */
 export default function Compagnies() {
   const [params] = useSearchParams();
@@ -30,22 +28,18 @@ export default function Compagnies() {
     const r = recherche.trim().toLowerCase();
     return (liste.data || [])
       .filter((c) => {
-        const com = parId.get(Number(c.id));
-        if (statut === 'suspendues') return !!com?.suspendu;
         if (statut && String(c.statut) !== statut) return false;
         return !r || [c.nom, c.email, c.telephone, c.localisation?.nom].join(' ').toLowerCase().includes(r);
       })
       .sort((a, b) => String(a.nom).localeCompare(String(b.nom)));
-  }, [liste.data, parId, statut, recherche]);
+  }, [liste.data, statut, recherche]);
   const s = stats.data;
-  const suspendues = (commissions.data || []).filter((c) => c.suspendu).length;
 
   return (
     <div className="flex flex-col gap-4 p-4 sm:px-7 sm:py-6">
       <section className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]">
         <Kpi marine icone={Building2} libelle="Compagnies" valeur={nombre(s?.total)} detail={`${nombre(s?.actives)} actives`} chargement={stats.isLoading} />
         <Kpi icone={Building2} ton="neutre" libelle="Inactives" valeur={nombre(s?.inactives)} chargement={stats.isLoading} />
-        <Kpi icone={AlertTriangle} ton={suspendues ? 'danger' : 'neutre'} libelle="Suspendues" valeur={nombre(suspendues)} detail="Commission impayée" chargement={commissions.isLoading} />
       </section>
 
       <Carte className="flex flex-wrap items-end gap-3 p-4">
@@ -53,7 +47,6 @@ export default function Compagnies() {
           <option value="">Toutes les compagnies</option>
           <option value="1">Actives</option>
           <option value="2">Inactives</option>
-          <option value="suspendues">Suspendues (commission impayée)</option>
         </Selecteur>
         <label className="flex min-w-[240px] flex-[2] flex-col gap-1.5">
           <span className="text-[12.5px] font-bold text-encre-douce">Recherche</span>
@@ -80,7 +73,7 @@ export default function Compagnies() {
           <Tableau colonnes={[{ titre: 'Compagnie' }, { titre: 'Siège' }, { titre: 'Contact' }, { titre: 'Ventes', droite: true }, { titre: 'Commission', droite: true }, { titre: 'État' }, { titre: 'Action', cache: true }]}>
             {affichees.map((c) => {
               const com = parId.get(Number(c.id));
-              const e = etatCompagnie(c.statut, com?.suspendu);
+              const e = etatCompagnie(c.statut);
               return (
                 <tr key={c.id}>
                   <td>
@@ -116,7 +109,7 @@ export default function Compagnies() {
         )}
       </Carte>
 
-      <FicheCompagnie compagnieId={fiche} suspendu={fiche ? !!parId.get(fiche)?.suspendu : false} onFermer={() => setFiche(null)} onModifier={(id) => setFormulaire({ ouvert: true, id })} />
+      <FicheCompagnie compagnieId={fiche} onFermer={() => setFiche(null)} onModifier={(id) => setFormulaire({ ouvert: true, id })} />
       <FormulaireCompagnie ouvert={formulaire.ouvert} compagnieId={formulaire.id} onFermer={() => setFormulaire({ ouvert: false, id: null })} onEnregistre={(id) => !formulaire.id && id && setFiche(id)} />
     </div>
   );
@@ -136,19 +129,17 @@ function Option({ titre, detail, actif, onChange, desactive }: { titre: string; 
 }
 
 /** Fiche d'une compagnie (panneau latéral). */
-function FicheCompagnie({ compagnieId, suspendu, onFermer, onModifier }: { compagnieId: number | null; suspendu: boolean; onFermer: () => void; onModifier: (id: number) => void }) {
+function FicheCompagnie({ compagnieId, onFermer, onModifier }: { compagnieId: number | null; onFermer: () => void; onModifier: (id: number) => void }) {
   const queryClient = useQueryClient();
   const [occupe, setOccupe] = useState(false);
   // Interrupteurs : la nouvelle position s'affiche tout de suite, sans attendre la relecture
   const [optimiste, setOptimiste] = useState<Record<string, boolean>>({});
   const [confirmerStatut, setConfirmerStatut] = useState(false);
-  const [collecte, setCollecte] = useState<number | null>(null);
   const [message, setMessage] = useState<{ titre: string; texte: string } | null>(null);
   const [nouveauPrincipal, setNouveauPrincipal] = useState<any>(null);
 
   const detail = useQuery({ queryKey: ['systeme', 'compagnie', compagnieId], queryFn: async () => (await obtenir(`/api/admin/compagnies/detailCompagnie/${compagnieId}`)).data, enabled: !!compagnieId });
   const chiffres = useQuery({ queryKey: ['systeme', 'commission', compagnieId], queryFn: async () => (await obtenir(`/api/admin/commissions/compagnies/${compagnieId}`)).data, enabled: !!compagnieId });
-  const commission = useQuery({ queryKey: ['systeme', 'collectes', 'compagnie', compagnieId], queryFn: async () => (await obtenir(`/api/admin/commissions/collectes/compagnie/${compagnieId}`)).data, enabled: !!compagnieId });
   const c = detail.data;
 
   const agir = async (appel: () => Promise<any>, succes?: string) => {
@@ -183,7 +174,7 @@ function FicheCompagnie({ compagnieId, suspendu, onFermer, onModifier }: { compa
   };
 
   const active = Number(c?.statut) === 1;
-  const e = c ? etatCompagnie(c.statut, suspendu) : null;
+  const e = c ? etatCompagnie(c.statut) : null;
   const admins: any[] = (c?.administrateurs || []).filter((a: any) => Number(a.statut) !== 3).sort((a: any, b: any) => Number(b.admin_principal) - Number(a.admin_principal));
   const admin = admins.find((a) => a.admin_principal) || admins[0];
   const t = chiffres.data?.totaux;
@@ -213,13 +204,12 @@ function FicheCompagnie({ compagnieId, suspendu, onFermer, onModifier }: { compa
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-3">
             {e && <Pastille libelle={e.libelle} tonalite={e.tonalite} />}
-            {suspendu && <span className="text-[13px] font-bold text-danger">Voyages cachés aux clients tant que la commission n’est pas payée.</span>}
           </div>
 
           <div className="grid grid-cols-3 overflow-hidden rounded-carte border border-ligne bg-white text-center">
             {[
               ['Ventes', t ? ariary(t.brut) : '…'],
-              ['Commission', t ? ariary(t.commission) : '…'],
+              ['Commission FANDRIO', t ? ariary(t.commission) : '…'],
               ['Billets', t ? nombre(t.total_billets) : '…'],
             ].map(([l, v], i) => (
               <div key={l} className={`py-3 ${i ? 'border-l border-separateur' : ''}`}>
@@ -273,20 +263,6 @@ function FicheCompagnie({ compagnieId, suspendu, onFermer, onModifier }: { compa
           <Carte className="overflow-hidden p-0">
             <Option titre="Offres VIP" detail="Véhicules et trajets VIP" actif={optimiste.mode_vip ?? !!c.mode_vip} onChange={(v) => basculer('mode_vip', v, () => api.patch(`/api/admin/compagnies/${c.id}/modes`, { mode_vip: v }), (on) => (on ? 'Offres VIP activées pour cette compagnie.' : 'Offres VIP désactivées pour cette compagnie.'))} desactive={occupe} />
             <Option titre="Offres Premium" detail="Véhicules et trajets Premium" actif={optimiste.mode_premium ?? !!c.mode_premium} onChange={(v) => basculer('mode_premium', v, () => api.patch(`/api/admin/compagnies/${c.id}/modes`, { mode_premium: v }), (on) => (on ? 'Offres Premium activées pour cette compagnie.' : 'Offres Premium désactivées pour cette compagnie.'))} desactive={occupe} />
-            <Option titre="Commission active" detail="Prélever la commission FANDRIO sur les ventes en ligne" actif={optimiste.commission ?? c.commission_active !== false} onChange={(v) => basculer('commission', v, () => api.patch(`/api/admin/commissions/compagnies/${c.id}/toggle`, { actif: v }), (on) => (on ? 'Commission FANDRIO activée : elle sera prélevée sur les ventes en ligne.' : 'Commission FANDRIO désactivée pour cette compagnie.'))} desactive={occupe} />
-            <div className="flex flex-wrap items-center gap-3 px-4 py-3">
-              <span className="min-w-[200px] flex-1">
-                <b className="block text-[14px]">Versement de la commission</b>
-                <span className="text-[12.5px] font-semibold text-encre-douce">Nombre de voyages terminés avant de verser (au plus tard 30 jours)</span>
-              </span>
-              <Selecteur libelle="Versement de la commission" libelleCache value={String(c.seuil_voyages || 5)} disabled={occupe} onChange={(ev) => agir(() => api.patch(`/api/admin/commissions/compagnies/${c.id}/versement`, { seuil: Number(ev.target.value) }), `La compagnie versera désormais la commission ${libelleSeuil(Number(ev.target.value)).toLowerCase()}.`)} className="w-[220px]">
-                {optionsSeuil(Number(c.seuil_voyages || 5)).map((n) => (
-                  <option key={n} value={n}>
-                    {libelleSeuil(n)}
-                  </option>
-                ))}
-              </Selecteur>
-            </div>
           </Carte>
 
           <h3 className="m-0 text-[15px] font-extrabold">Compagnies partenaires</h3>
@@ -304,49 +280,31 @@ function FicheCompagnie({ compagnieId, suspendu, onFermer, onModifier }: { compa
             )}
           </Carte>
 
-          <h3 className="m-0 text-[15px] font-extrabold">Commission FANDRIO</h3>
-          {commission.isLoading ? <Squelette className="h-28" /> : <ProgressionTranche tranche={commission.data?.tranche_en_cours} />}
+          <h3 className="m-0 text-[15px] font-extrabold">Ventes en ligne par mois</h3>
+          <p className="m-0 text-[13px] font-semibold text-encre-douce">FANDRIO garde sa commission de 5 % au moment du paiement : la compagnie n’a rien à verser.</p>
           <Carte className="overflow-hidden">
-            {commission.isLoading ? (
+            {chiffres.isLoading ? (
               <div className="p-4">
                 <Squelette className="h-16" />
               </div>
-            ) : (commission.data?.collectes || []).length === 0 ? (
-              <p className="m-0 p-4 text-[14px] font-semibold text-encre-douce">Aucune tranche versée ou à verser pour le moment.</p>
+            ) : (chiffres.data?.evolution_mensuelle || []).length === 0 ? (
+              <p className="m-0 p-4 text-[14px] font-semibold text-encre-douce">Aucune vente en ligne pour le moment.</p>
             ) : (
-              <Tableau colonnes={[{ titre: 'Voyages' }, { titre: 'Commission', droite: true }, { titre: 'État' }, { titre: 'Action', cache: true }]}>
-                {(commission.data.collectes as any[]).slice(0, 8).map((x) => {
-                  const ec = etatCollecte(x);
-                  return (
-                    <tr key={x.coll_id}>
-                      <td className="font-semibold tabular-nums">
-                        <b className="block">{pluriel(Number(x.nb_voyages) || 0, 'voyage')}</b>
-                        <span className="text-[12.5px] text-encre-douce">
-                          du {x.periode_debut} au {x.periode_fin}
-                        </span>
-                      </td>
-                      <td className="whitespace-nowrap text-right font-extrabold tabular-nums">{ariary(x.montant_commission)}</td>
-                      <td>
-                        <Pastille libelle={ec.libelle} tonalite={ec.tonalite} />
-                      </td>
-                      <td className="text-right">
-                        <Bouton variante="secondaire" compact onClick={() => setCollecte(x.coll_id)}>
-                          Ouvrir
-                        </Bouton>
-                      </td>
-                    </tr>
-                  );
-                })}
+              <Tableau colonnes={[{ titre: 'Mois' }, { titre: 'Billets vendus', droite: true }, { titre: 'Ventes en ligne', droite: true }, { titre: 'Commission FANDRIO', droite: true }]}>
+                {([...(chiffres.data.evolution_mensuelle as any[])].reverse().slice(0, 12)).map((m) => (
+                  <tr key={m.mois}>
+                    <td className="font-semibold">{libelleMois(m.mois)}</td>
+                    <td className="text-right font-semibold tabular-nums">{nombre(m.nb_reservations)}</td>
+                    <td className="whitespace-nowrap text-right font-semibold tabular-nums">{ariary(m.brut)}</td>
+                    <td className="whitespace-nowrap text-right font-extrabold tabular-nums">{ariary(m.commission)}</td>
+                  </tr>
+                ))}
               </Tableau>
             )}
           </Carte>
-          <h3 className="m-0 text-[15px] font-extrabold">Historique des actions</h3>
-          <Carte className="overflow-hidden">{commission.isLoading ? <Squelette className="m-4 h-16" /> : <JournalCommission journal={commission.data?.journal} limite={15} />}</Carte>
-          <p className="m-0 text-[13px] font-semibold text-encre-douce">{pluriel((chiffres.data?.evolution_mensuelle || []).length, 'mois')} d’activité enregistrés.</p>
         </div>
       )}
 
-      <DetailCollecte collecteId={collecte} onFermer={() => setCollecte(null)} />
       <Dialogue
         ouvert={!!nouveauPrincipal}
         titre={nouveauPrincipal ? `Faire de ${nouveauPrincipal.prenom} l’admin principal ?` : ''}

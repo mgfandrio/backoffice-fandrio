@@ -70,9 +70,7 @@ export default function AccueilCompagnie() {
   const auj = new Date();
   const dans7 = new Date();
   dans7.setDate(dans7.getDate() + 6);
-  const { planning, paiements: compteurPaiements } = useCompteursCompagnie();
-  const aVerifier = compteurPaiements.data?.total || 0;
-  const aVerifierRetard = compteurPaiements.data?.en_retard || 0;
+  const { planning } = useCompteursCompagnie();
 
   const finances = useQuery({
     queryKey: ['tableau-bord-financier'],
@@ -152,18 +150,8 @@ export default function AccueilCompagnie() {
       </div>
 
       {/* À faire maintenant */}
-      {(aVerifier > 0 || aCloturer.length > 0 || enRetard.length > 0 || rappels > 0) && (
+      {(aCloturer.length > 0 || enRetard.length > 0 || rappels > 0) && (
         <section aria-label="À faire maintenant" className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(300px,1fr))]">
-          {aVerifier > 0 && (
-            <AFaire
-              ton="danger"
-              icone={AlertTriangle}
-              titre={aVerifier > 1 ? `${aVerifier} paiements à vérifier` : 'Un paiement à vérifier'}
-              detail={aVerifierRetard ? `Dont ${aVerifierRetard} en retard : les clients attendent leur billet` : 'Comparez la référence avec le SMS reçu'}
-              lien="/compagnie/paiements-a-verifier"
-              action="Vérifier"
-            />
-          )}
           {aCloturer.length > 0 && (
             <AFaire
               ton="alerte"
@@ -231,7 +219,7 @@ export default function AccueilCompagnie() {
 
       {/* Graphiques */}
       <div className="grid gap-5 xl:grid-cols-3">
-        <Panneau titre="Chiffre d’affaires des 30 derniers jours" sousTitre={finances.isLoading ? undefined : `Total : ${ariary(total30)}`} className="xl:col-span-2" lien="/compagnie/portefeuille" libelleLien="Portefeuille">
+        <Panneau titre="Chiffre d’affaires des 30 derniers jours" sousTitre={finances.isLoading ? undefined : `Total : ${ariary(total30)}`} className="xl:col-span-2" lien="/compagnie/chiffre-affaires" libelleLien="Chiffre d’affaires">
           {finances.isLoading ? (
             <Squelette className="h-[260px]" />
           ) : finances.isError ? (

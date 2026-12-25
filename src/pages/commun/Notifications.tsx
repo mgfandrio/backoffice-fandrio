@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Bell, BellOff, Bus, CheckCheck, CircleCheck, CircleX, Clock, Flag, Landmark, RotateCcw, ShieldCheck, Ticket, Users, Wallet } from 'lucide-react';
+import { AlertTriangle, Bell, BellOff, Bus, CheckCheck, CircleCheck, CircleX, Clock, Flag, RotateCcw, Ticket, Users, Wallet } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { api, messageErreur } from '@/api/client';
 import { obtenir, useNonLues } from '@/api/requetes';
@@ -23,8 +23,6 @@ function apparence(type: number): { icone: LucideIcon; ton: string } {
       return { icone: CircleX, ton: 'bg-danger-fond text-danger' };
     case 4:
       return { icone: Ticket, ton: 'bg-ocean-50 text-ocean-800' };
-    case 8:
-      return { icone: Landmark, ton: 'bg-ocean-50 text-ocean-800' };
     case 13:
       return { icone: Bus, ton: 'bg-ocean-50 text-ocean-800' };
     case 14:
@@ -35,17 +33,12 @@ function apparence(type: number): { icone: LucideIcon; ton: string } {
       return { icone: Clock, ton: 'bg-alerte-fond text-alerte' };
     case 17:
       return { icone: Users, ton: 'bg-neutre-fond text-neutre' };
-    // Urgentes (20 à 25) : une action est attendue
-    case 20:
-      return { icone: ShieldCheck, ton: 'bg-danger text-white' };
-    case 21:
-    case 25:
-      return { icone: Wallet, ton: 'bg-danger text-white' };
+    // Urgentes (22, 23, 26) : une action est attendue
     case 22:
     case 23:
       return { icone: RotateCcw, ton: 'bg-danger text-white' };
-    case 24:
-      return { icone: Landmark, ton: 'bg-danger text-white' };
+    case 26:
+      return { icone: Wallet, ton: 'bg-danger text-white' };
     default:
       return { icone: Bell, ton: 'bg-neutre-fond text-neutre' };
   }
@@ -87,14 +80,11 @@ export default function Notifications() {
     if (Number(n.notif_statut) !== 3) lire.mutate(n.notif_id);
     const type = Number(n.notif_type);
     if (utilisateur?.role === 3) {
-      if (type === 24) return navigate('/systeme/collectes?filtre=a_verifier');
+      if (type === 26) return navigate('/systeme/encaissements-directs');
     }
     if (utilisateur?.role === 2) {
-      if (type === 20) return navigate('/compagnie/paiements-a-verifier');
       if (type === 23) return navigate('/compagnie/remboursements');
-      if (type === 25) return navigate('/compagnie/portefeuille');
       if (type >= 13 && type <= 17) return navigate('/compagnie/suivi');
-      if (type === 8) return navigate('/compagnie/portefeuille');
       if (n.res_id) return navigate('/compagnie/reservations');
     }
   };
@@ -132,7 +122,7 @@ export default function Notifications() {
       ) : affichees.length === 0 ? (
         <Carte>
           <Vide icone={BellOff} titre={filtre === 'non_lues' ? 'Tout est lu' : 'Aucune notification'}>
-            {filtre === 'non_lues' ? 'Vous êtes à jour.' : 'Les réservations, paiements, collectes et voitures en route s’afficheront ici.'}
+            {filtre === 'non_lues' ? 'Vous êtes à jour.' : 'Les réservations, paiements, remboursements et voitures en route s’afficheront ici.'}
           </Vide>
         </Carte>
       ) : (

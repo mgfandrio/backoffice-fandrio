@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { ArrowDownRight, ArrowUpRight, BarChart3, Banknote, CheckCircle2, Download, Hourglass, Printer, TrendingUp } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, BarChart3, Banknote, Download, Printer, Store, TrendingUp } from 'lucide-react';
 import { messageErreur } from '@/api/client';
 import { obtenir } from '@/api/requetes';
 import { Bouton, Carte, Dialogue, Erreur, Pastille, Selecteur, Squelette, Vide } from '@/components/ui';
@@ -13,8 +13,8 @@ import { etatCompagnie } from '@/utils/systeme';
 
 /**
  * Chiffre d'affaires de la plateforme (admin système) : ventes en ligne des
- * compagnies, commission FANDRIO (5 %), commission encaissée et reste à
- * encaisser, par compagnie et par opérateur ; export Excel et impression.
+ * compagnies, commission FANDRIO (5 %, gardée au moment du paiement), par
+ * compagnie et par opérateur ; export Excel et impression.
  * Remplace l'ancien écran « Commissions ».
  */
 
@@ -126,7 +126,7 @@ export default function ChiffreAffairesPlateforme() {
             <Kpi
               marine
               icone={TrendingUp}
-              libelle={`Commission FANDRIO · ${libelle}`}
+              libelle={`Commission FANDRIO (gardée au paiement) · ${libelle}`}
               valeur={ariary(t?.commission, false)}
               unite="Ar"
               detail={
@@ -143,16 +143,7 @@ export default function ChiffreAffairesPlateforme() {
               chargement={!d}
             />
             <Kpi icone={Banknote} libelle="Ventes en ligne" valeur={ariary(t?.en_ligne, false)} unite="Ar" detail={t ? `${pluriel(t.billets_en_ligne, 'billet')} · guichet ${ariary(t.guichet)} (sans commission)` : undefined} chargement={!d} />
-            <Kpi icone={CheckCircle2} ton="succes" libelle="Commission encaissée" valeur={ariary(t?.encaisse, false)} unite="Ar" detail={t ? `${pluriel(t.nb_collectes_encaissees, 'collecte payée', 'collectes payées')} sur la période` : undefined} chargement={!d} />
-            <Kpi
-              icone={Hourglass}
-              ton={t?.en_retard ? 'danger' : 'alerte'}
-              libelle="Reste à encaisser"
-              valeur={ariary(t?.a_encaisser, false)}
-              unite="Ar"
-              detail={t ? (t.en_retard ? <span className="font-bold text-danger">dont {ariary(t.en_retard)} en retard</span> : 'Aucune collecte en retard') : undefined}
-              chargement={!d}
-            />
+            <Kpi icone={Store} ton="neutre" libelle="Ventes au guichet" valeur={ariary(t?.guichet, false)} unite="Ar" detail={t ? `${pluriel(t.billets_guichet, 'billet')} · sans commission` : undefined} chargement={!d} />
           </section>
 
           <Panneau
@@ -185,31 +176,21 @@ export default function ChiffreAffairesPlateforme() {
             )}
           </Panneau>
 
-          <Panneau titre="Par compagnie" sousTitre="Ventes, commission de la période et ce qui reste à encaisser" lien="/systeme/collectes" libelleLien="Voir les collectes" sansMarge>
+          <Panneau titre="Par compagnie" sousTitre="Ventes et commission de la période" sansMarge>
             {!d ? (
               <div className="p-5"><Squelette className="h-32" /></div>
             ) : parCompagnie.length === 0 ? (
               <Vide icone={BarChart3} titre="Aucune compagnie" />
             ) : (
-              <Tableau colonnes={[{ titre: 'Compagnie' }, { titre: 'Ventes en ligne', droite: true }, { titre: 'Ventes guichet', droite: true }, { titre: 'Commission', droite: true }, { titre: 'À encaisser', droite: true }, { titre: 'État' }, { titre: 'Action', cache: true }]}>
+              <Tableau colonnes={[{ titre: 'Compagnie' }, { titre: 'Ventes en ligne', droite: true }, { titre: 'Ventes guichet', droite: true }, { titre: 'Commission', droite: true }, { titre: 'État' }, { titre: 'Action', cache: true }]}>
                 {parCompagnie.map((c) => {
-                  const e = etatCompagnie(c.statut, c.suspendu);
+                  const e = etatCompagnie(c.statut);
                   return (
                     <tr key={c.comp_id}>
                       <td className="font-bold">{c.nom}</td>
                       <td className="whitespace-nowrap text-right tabular-nums">{ariary(c.en_ligne)}</td>
                       <td className="whitespace-nowrap text-right tabular-nums text-encre-douce">{ariary(c.guichet)}</td>
                       <td className="whitespace-nowrap text-right font-extrabold tabular-nums">{ariary(c.commission)}</td>
-                      <td className="whitespace-nowrap text-right tabular-nums">
-                        {c.a_encaisser ? (
-                          <>
-                            <b className={c.en_retard ? 'text-danger' : ''}>{ariary(c.a_encaisser)}</b>
-                            <span className={`block text-[12px] font-semibold ${c.en_retard ? 'text-danger' : 'text-encre-douce'}`}>{c.en_retard ? `dont ${ariary(c.en_retard)} en retard` : c.echeance ? `avant le ${dateFr(c.echeance)}` : ''}</span>
-                          </>
-                        ) : (
-                          <span className="text-gris-clair">—</span>
-                        )}
-                      </td>
                       <td><Pastille libelle={e.libelle} tonalite={e.tonalite} /></td>
                       <td className="text-right">
                         <Bouton compact variante="secondaire" vers={`/systeme/compagnies?fiche=${c.comp_id}`}>Ouvrir</Bouton>
@@ -223,7 +204,6 @@ export default function ChiffreAffairesPlateforme() {
                     <td className="whitespace-nowrap text-right tabular-nums">{ariary(t.en_ligne)}</td>
                     <td className="whitespace-nowrap text-right tabular-nums">{ariary(t.guichet)}</td>
                     <td className="whitespace-nowrap text-right tabular-nums">{ariary(t.commission)}</td>
-                    <td className="whitespace-nowrap text-right tabular-nums">{ariary(t.a_encaisser)}</td>
                     <td colSpan={2} />
                   </tr>
                 )}
@@ -257,7 +237,7 @@ export default function ChiffreAffairesPlateforme() {
             )}
           </Panneau>
           <p className="m-0 text-[12.5px] font-semibold text-encre-douce">
-            L’argent des billets va directement sur le compte de chaque compagnie. FANDRIO perçoit {d?.taux_commission ?? 5} % des ventes en ligne, encaissés par les collectes. {t ? `${pluriel(t.billets_guichet, 'billet')} vendu${t.billets_guichet > 1 ? 's' : ''} au guichet sur la période.` : ''}
+            Les billets achetés dans l’application sont payés sur le compte marchand FANDRIO : FANDRIO garde {d?.taux_commission ?? 5} % au moment du paiement et envoie le reste à la compagnie. Les ventes au guichet ne paient pas de commission. {t ? `${pluriel(t.billets_guichet, 'billet')} vendu${t.billets_guichet > 1 ? 's' : ''} au guichet sur la période.` : ''}
           </p>
         </>
       )}

@@ -183,7 +183,7 @@ export default function EncaissementsDirects() {
           <div className="p-5"><Squelette className="h-32" /></div>
         ) : lignes.length === 0 ? (
           <Vide icone={Smartphone} titre="Aucun paiement">
-            {filtre || compagnie ? 'Aucun paiement ne correspond à ces filtres.' : 'Les paiements directs apparaîtront ici dès qu’un opérateur sera activé dans « Paiement direct ».'}
+            {filtre || compagnie ? 'Aucun paiement ne correspond à ces filtres.' : 'Les paiements apparaîtront ici dès qu’un opérateur sera activé dans « Opérateurs de paiement ».'}
           </Vide>
         ) : (
           <Tableau
